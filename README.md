@@ -55,7 +55,7 @@ sudo apt-get install -y poppler-utils fonts-crosextra-carlito
 ```
 
 ```bash
-uvx playwright@1.64.1 install --with-deps chromium
+uvx playwright@1.65.3 install --with-deps chromium
 ```
 
 On macOS use `brew install poppler`. On Windows use WSL.
