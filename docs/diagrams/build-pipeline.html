@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Build pipeline</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Geist:wght@400;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#2d3142;color:#f5f5f5;padding:32px}
+h1{font:400 28px 'Instrument Serif',serif;margin-bottom:16px}
+.wrap{overflow-x:auto}
+svg{display:block;width:100%;min-width:960px}
+.n{font:600 12px 'Geist',sans-serif;fill:#f5f5f5;text-anchor:middle}
+.s{font:400 9px 'Geist Mono',monospace;fill:#bfc0c0;text-anchor:middle}
+.l{font:500 8px 'Geist Mono',monospace;fill:#bfc0c0;text-anchor:middle;letter-spacing:.08em}
+.box{fill:#393e53;stroke:#bfc0c0;stroke-width:1}
+.focal{fill:#43404a;stroke:#f08a59;stroke-width:1.2}
+.a{fill:none;stroke:#bfc0c0;stroke-width:1.2;marker-end:url(#arrow)}
+.d{fill:none;stroke:#bfc0c0;stroke-width:1;stroke-dasharray:4,3;marker-end:url(#arrow)}
+</style>
+</head>
+<body>
+<h1>One YAML file, four formats</h1>
+<div class="wrap">
+<svg viewBox="0 0 960 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="build-pipeline-title build-pipeline-desc">
+<title id="build-pipeline-title">Build pipeline</title>
+<desc id="build-pipeline-desc">cv.yaml is built by build.py into DOCX, PDF, Markdown and text files, and the PDF is checked for page length and layout, sending failures back to the YAML file.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bfc0c0"/></marker></defs>
+<rect width="960" height="400" fill="#2d3142"/>
+<path class="a" d="M 192,200 H 296"/>
+<path class="a" d="M 456,184 H 488 Q 496,184 496,176 V 104 Q 496,96 504,96 H 552"/>
+<path class="a" d="M 456,200 H 552"/>
+<path class="a" d="M 456,216 H 488 Q 496,216 496,224 V 296 Q 496,304 504,304 H 552"/>
+<path class="a" d="M 696,200 H 776"/>
+<path class="d" d="M 848,232 V 360 Q 848,368 840,368 H 120 Q 112,368 112,360 V 232"/>
+<rect x="212" y="182" width="64" height="12" fill="#2d3142"/><text class="l" x="244" y="191">VARIANT</text>
+<rect x="436" y="354" width="88" height="10" fill="#2d3142"/><text class="l" x="480" y="362">FIX AND REDO</text>
+<rect class="box" x="32" y="168" width="160" height="64" rx="6"/><text class="n" x="112" y="196">cv.yaml</text><text class="s" x="112" y="214">content · variants</text>
+<rect class="focal" x="296" y="168" width="160" height="64" rx="6"/><text class="n" x="376" y="196">build.py</text><text class="s" x="376" y="214">./build.sh</text>
+<rect class="box" x="552" y="64" width="144" height="64" rx="6"/><text class="n" x="624" y="92">Word</text><text class="s" x="624" y="110">.docx · ATS safe</text>
+<rect class="box" x="552" y="168" width="144" height="64" rx="6"/><text class="n" x="624" y="196">PDF</text><text class="s" x="624" y="214">A4 · Chromium</text>
+<rect class="box" x="552" y="272" width="144" height="64" rx="6"/><text class="n" x="624" y="300">Plain text</text><text class="s" x="624" y="318">.md · .txt</text>
+<rect class="focal" x="776" y="168" width="152" height="64" rx="6"/><text class="n" x="852" y="196">Page checks</text><text class="s" x="852" y="214">2 pages · no widows</text>
+</svg>
+</div>
+</body>
+</html>

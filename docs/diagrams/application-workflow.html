@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Application workflow</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Geist:wght@400;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#2d3142;color:#f5f5f5;padding:32px}
+h1{font:400 28px 'Instrument Serif',serif;margin-bottom:16px}
+.wrap{overflow-x:auto}
+svg{display:block;width:100%;min-width:960px}
+.n{font:600 12px 'Geist',sans-serif;fill:#f5f5f5;text-anchor:middle}
+.s{font:400 9px 'Geist Mono',monospace;fill:#bfc0c0;text-anchor:middle}
+.l{font:500 8px 'Geist Mono',monospace;fill:#bfc0c0;text-anchor:middle;letter-spacing:.08em}
+.box{fill:#393e53;stroke:#bfc0c0;stroke-width:1}
+.focal{fill:#43404a;stroke:#f08a59;stroke-width:1.2}
+.a{fill:none;stroke:#bfc0c0;stroke-width:1.2;marker-end:url(#arrow)}
+.d{fill:none;stroke:#bfc0c0;stroke-width:1;stroke-dasharray:4,3;marker-end:url(#arrow)}
+</style>
+</head>
+<body>
+<h1>From job ad to sent application</h1>
+<div class="wrap">
+<svg viewBox="0 0 960 336" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="application-workflow-title application-workflow-desc">
+<title id="application-workflow-title">Application workflow</title>
+<desc id="application-workflow-desc">A saved job ad becomes a draft cover letter and tracker row, which you edit and then send, producing an archived signed letter and CV and marking the tracker row applied.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bfc0c0"/></marker></defs>
+<rect width="960" height="336" fill="#2d3142"/>
+<path class="a" d="M 184,88 H 264"/>
+<path class="a" d="M 424,88 H 504"/>
+<path class="a" d="M 664,88 H 744"/>
+<path class="a" d="M 824,120 V 216"/>
+<path class="a" d="M 744,248 H 664"/>
+<path class="a" d="M 504,248 H 424"/>
+<path class="d" d="M 344,120 V 216"/>
+<rect x="354" y="162" width="68" height="12" fill="#2d3142"/><text class="l" x="388" y="171">ADDS DRAFT</text>
+<rect x="436" y="228" width="56" height="12" fill="#2d3142"/><text class="l" x="464" y="237">APPLIED</text>
+<rect class="box" x="24" y="56" width="160" height="64" rx="6"/><text class="n" x="104" y="84">Job ad</text><text class="s" x="104" y="102">.md · .txt · .pdf</text>
+<rect class="focal" x="264" y="56" width="160" height="64" rx="6"/><text class="n" x="344" y="84">New application</text><text class="s" x="344" y="102">./letter.sh new</text>
+<rect class="box" x="504" y="56" width="160" height="64" rx="6"/><text class="n" x="584" y="84">Draft folder</text><text class="s" x="584" y="102">letter · CV.md · meta</text>
+<rect class="box" x="744" y="56" width="160" height="64" rx="6"/><text class="n" x="824" y="84">You edit</text><text class="s" x="824" y="102">fill placeholders</text>
+<rect class="focal" x="744" y="216" width="160" height="64" rx="6"/><text class="n" x="824" y="244">Send</text><text class="s" x="824" y="262">./letter.sh send</text>
+<rect class="box" x="504" y="216" width="160" height="64" rx="6"/><text class="n" x="584" y="244">Archive</text><text class="s" x="584" y="262">signed letter · CV</text>
+<rect class="box" x="264" y="216" width="160" height="64" rx="6"/><text class="n" x="344" y="244">Tracker</text><text class="s" x="344" y="262">applications.csv</text>
+</svg>
+</div>
+</body>
+</html>

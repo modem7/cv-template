@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Using the template</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Geist:wght@400;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#2d3142;color:#f5f5f5;padding:32px}
+h1{font:400 28px 'Instrument Serif',serif;margin-bottom:16px}
+.wrap{overflow-x:auto}
+svg{display:block;width:100%;min-width:960px}
+.n{font:600 12px 'Geist',sans-serif;fill:#f5f5f5;text-anchor:middle}
+.s{font:400 9px 'Geist Mono',monospace;fill:#bfc0c0;text-anchor:middle}
+.l{font:500 8px 'Geist Mono',monospace;fill:#bfc0c0;text-anchor:middle;letter-spacing:.08em}
+.box{fill:#393e53;stroke:#bfc0c0;stroke-width:1}
+.focal{fill:#43404a;stroke:#f08a59;stroke-width:1.2}
+.a{fill:none;stroke:#bfc0c0;stroke-width:1.2;marker-end:url(#arrow)}
+</style>
+</head>
+<body>
+<h1>From this template to your released CV</h1>
+<div class="wrap">
+<svg viewBox="0 0 960 176" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="template-flow-title template-flow-desc">
+<title id="template-flow-title">Using the template</title>
+<desc id="template-flow-desc">Use the template to create a private repository, edit the YAML, let GitHub Actions build and check it, and push a tag to publish a release with the files.</desc>
+<defs><marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bfc0c0"/></marker></defs>
+<rect width="960" height="176" fill="#2d3142"/>
+<path class="a" d="M 184,88 H 264"/>
+<path class="a" d="M 424,88 H 536"/>
+<path class="a" d="M 696,88 H 776"/>
+<rect x="454" y="68" width="52" height="12" fill="#2d3142"/><text class="l" x="480" y="77">PUSH</text>
+<rect x="710" y="68" width="52" height="12" fill="#2d3142"/><text class="l" x="736" y="77">TAG V*</text>
+<rect class="box" x="24" y="56" width="160" height="64" rx="6"/><text class="n" x="104" y="84">Use this template</text><text class="s" x="104" y="102">on GitHub</text>
+<rect class="focal" x="264" y="56" width="160" height="64" rx="6"/><text class="n" x="344" y="84">Your private repo</text><text class="s" x="344" y="102">edit cv.yaml</text>
+<rect class="box" x="536" y="56" width="160" height="64" rx="6"/><text class="n" x="616" y="84">GitHub Actions</text><text class="s" x="616" y="102">build · check</text>
+<rect class="box" x="776" y="56" width="160" height="64" rx="6"/><text class="n" x="856" y="84">Release</text><text class="s" x="856" y="102">DOCX · PDF · MD · TXT</text>
+</svg>
+</div>
+</body>
+</html>

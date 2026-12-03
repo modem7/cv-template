@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./build.sh:*)",
+      "Bash(pdftotext out/*.pdf -)",
+      "Bash(pdfinfo out/*.pdf)",
+      "Bash(git status)",
+      "Bash(git diff --stat)",
+      "Bash(git log --oneline -5)"
+    ],
+    "deny": [
+      "Edit(out/**)",
+      "Write(out/**)"
+    ]
+  }
+}

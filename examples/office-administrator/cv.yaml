@@ -1,0 +1,107 @@
+# A second FICTIONAL example, for a less technical role in the same sector.
+# Build it with: ./build.sh --file examples/office-administrator/cv.yaml
+# `section_titles` renames any heading to suit the job.
+
+name: Priya Nair
+title: Office Administrator
+tagline: Coordination · Customer Service · IT Support
+
+contact:
+  email: priya.nair@example.com
+  phone: "07700 900456"
+  location: Exampleton, UK
+  links:
+    - { label: LinkedIn, url: "https://www.linkedin.com/in/priya-nair-example/" }
+
+clearance: ""
+
+section_titles:
+  projects: Achievements
+
+summary: >-
+  Office administrator with 9 years in customer-facing and coordination roles, the
+  last 4 inside an IT services company. I keep diaries, suppliers, new starters and
+  paperwork running smoothly, and I am often the first person colleagues ask when
+  something is not working. Comfortable with Microsoft 365, ticketing systems and
+  improving a process that wastes everyone's time.
+
+skills:
+  - group: Administration
+    items: [Diary management, Minute taking, Purchase orders, Invoicing, Records management, GDPR awareness]
+  - group: Software
+    items: [Microsoft 365, SharePoint, Teams, Excel, Google Workspace, Xero]
+  - group: Service & Support
+    items: [Ticketing systems, First line IT queries, Account requests, Phone and email handling]
+  - group: People & Process
+    items: [New starter onboarding, Supplier liaison, Event planning, Written procedures]
+
+experience:
+  - company: Copperleaf IT Services
+    location: Exampleton / Hybrid
+    role: Office Administrator
+    start: "2022"
+    end: Present
+    bullets:
+      - text: Coordinate the diaries of two directors and the on-site visits of eight engineers, resolving clashes before customers notice them.
+        tags: [admin, coordination]
+      - text: Rebuilt the new starter process as a shared checklist, so laptops, accounts and inductions are ready on day one.
+        tags: [process, support]
+      - text: Raise purchase orders and chase invoices for around 40 suppliers, reducing overdue items by half within a year.
+        tags: [finance, admin]
+      - text: Triage incoming calls and emails into the ticketing system with enough detail for engineers to start straight away.
+        tags: [support, service]
+      - text: Handle simple account and printer requests directly, freeing engineers for harder work.
+        tags: [support]
+
+  - company: Meadowgate Dental Group
+    location: Exampleton
+    role: Receptionist and Administrator
+    start: "2019"
+    end: "2022"
+    bullets:
+      - text: Managed bookings, payments and patient records for a busy practice with five clinicians.
+        tags: [admin, service]
+      - text: Introduced text message reminders, which reduced missed appointments by about a third.
+        tags: [process, service]
+      - text: Trained four new receptionists using a written guide that the other branches then adopted.
+        tags: [process, coordination]
+
+  - company: Larkfield Stationers
+    location: Exampleton
+    role: Customer Service Assistant
+    start: "2017"
+    end: "2019"
+    bullets:
+      - text: Served trade and retail customers, taking orders by phone, email and in person.
+        tags: [service]
+      - text: Reconciled the daily takings and prepared the weekly stock order.
+        tags: [finance]
+
+projects:
+  - name: Paper-free expenses
+    url: "https://example.com/priya/expenses"
+    text: Moved staff expenses from paper forms to an online form and approval flow, cutting the wait for repayment from weeks to days.
+  - name: Office move
+    url: "https://example.com/priya/office-move"
+    text: Planned a 30-person office move with suppliers and engineers, with everyone working again on the Monday morning.
+
+education:
+  - Level 3 Diploma in Business Administration, Exampleton College
+  - Microsoft Office Specialist, Excel Associate
+  - Emergency First Aid at Work
+
+volunteering:
+  - role: Treasurer, Exampleton Community Garden
+    start: "2020"
+    end: Present
+    text: Look after the accounts, grant applications and volunteer rota for a local community garden.
+
+languages: "English and Gujarati (fluent)"
+
+variants:
+  default: {}
+  service-desk:
+    title: Service Desk Coordinator
+    tagline: First Line Support · Ticket Triage · Customer Service
+    skill_order: ["Service & Support", "Software", "People & Process"]
+    emphasise_tags: [support, service]
