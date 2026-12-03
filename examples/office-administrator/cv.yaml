@@ -2,16 +2,16 @@
 # Build it with: ./build.sh --file examples/office-administrator/cv.yaml
 # `section_titles` renames any heading to suit the job.
 
-name: Priya Nair
+name: Emily Parker
 title: Office Administrator
 tagline: Coordination · Customer Service · IT Support
 
 contact:
-  email: priya.nair@example.com
+  email: emily.parker@example.com
   phone: "07700 900456"
   location: Exampleton, UK
   links:
-    - { label: LinkedIn, url: "https://www.linkedin.com/in/priya-nair-example/" }
+    - { label: LinkedIn, url: "https://www.linkedin.com/in/emily-parker-example/" }
 
 clearance: ""
 
@@ -79,10 +79,10 @@ experience:
 
 projects:
   - name: Paper-free expenses
-    url: "https://example.com/priya/expenses"
+    url: "https://example.com/emily/expenses"
     text: Moved staff expenses from paper forms to an online form and approval flow, cutting the wait for repayment from weeks to days.
   - name: Office move
-    url: "https://example.com/priya/office-move"
+    url: "https://example.com/emily/office-move"
     text: Planned a 30-person office move with suppliers and engineers, with everyone working again on the Monday morning.
 
 education:
@@ -96,7 +96,7 @@ volunteering:
     end: Present
     text: Look after the accounts, grant applications and volunteer rota for a local community garden.
 
-languages: "English and Gujarati (fluent)"
+languages: "English (native), Spanish (conversational)"
 
 variants:
   default: {}

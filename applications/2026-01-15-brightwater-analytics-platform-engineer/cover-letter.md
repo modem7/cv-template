@@ -1,6 +1,6 @@
-Sam Okafor
-sam.okafor@example.com | 07700 900123 | Exampleton, UK
-linkedin.com/in/sam-okafor-example | github.com/sam-okafor-example
+Jack Turner
+jack.turner@example.com | 07700 900123 | Exampleton, UK
+linkedin.com/in/jack-turner-example | github.com/jack-turner-example
 
 15 January 2026
 
@@ -24,4 +24,4 @@ Yours sincerely,
 
 
 
-Sam Okafor
+Jack Turner

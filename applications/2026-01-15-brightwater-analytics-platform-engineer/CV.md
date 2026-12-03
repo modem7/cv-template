@@ -1,8 +1,8 @@
-# Sam Okafor
+# Jack Turner
 
 **Platform Engineer | Infrastructure as Code · CI/CD · Observability**
 
-[sam.okafor@example.com](mailto:sam.okafor@example.com) | 07700 900123 | Exampleton, UK | [linkedin.com/in/sam-okafor-example](https://www.linkedin.com/in/sam-okafor-example/) | [github.com/sam-okafor-example](https://github.com/sam-okafor-example)
+[jack.turner@example.com](mailto:jack.turner@example.com) | 07700 900123 | Exampleton, UK | [linkedin.com/in/jack-turner-example](https://www.linkedin.com/in/jack-turner-example/) | [github.com/jack-turner-example](https://github.com/jack-turner-example)
 
 ## Summary
 
@@ -63,8 +63,8 @@ Linux engineer with 10 years in IT, moving from systems administration into plat
 
 ## Open Source & Homelab
 
-- **[Homelab](https://github.com/sam-okafor-example/homelab)**: Two-node Proxmox setup managed with Terraform and Ansible, with monitoring, backups and tested restores.
-- **[patch-report](https://github.com/sam-okafor-example/patch-report)**: Small Python tool that turns package manager output from many hosts into one readable compliance report.
+- **[Homelab](https://github.com/jack-turner-example/homelab)**: Two-node Proxmox setup managed with Terraform and Ansible, with monitoring, backups and tested restores.
+- **[patch-report](https://github.com/jack-turner-example/patch-report)**: Small Python tool that turns package manager output from many hosts into one readable compliance report.
 
 ## Education & Certifications
 

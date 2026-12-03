@@ -4,9 +4,9 @@ Run `./letter.sh new --company ... --role ...` to create `applications/<date>-<c
 `{{placeholder}}`, then delete the guidance lines (the ones starting with `>`).
 Aim for one page, 250 to 350 words.
 
-Sam Okafor
-sam.okafor@example.com | 07700 900123 | Exampleton, UK
-linkedin.com/in/sam-okafor-example | github.com/sam-okafor-example
+Jack Turner
+jack.turner@example.com | 07700 900123 | Exampleton, UK
+linkedin.com/in/jack-turner-example | github.com/jack-turner-example
 
 {{date}}
 
@@ -42,7 +42,7 @@ Dear {{name, or "Hiring team"}},
 > The generator leaves four blank lines between the sign-off and the name for a wet-ink signature.
 
 Yours sincerely,
-Sam Okafor
+Jack Turner
 
 ---
 

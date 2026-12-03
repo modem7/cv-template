@@ -7,17 +7,17 @@
 # address, standard headings, reverse-chronological, every bullet = action + outcome.
 # Only list keywords for work you have actually done.
 
-name: Sam Okafor
+name: Jack Turner
 title: Linux Systems Administrator
 tagline: Linux · Automation · Monitoring
 
 contact:
-  email: sam.okafor@example.com
+  email: jack.turner@example.com
   phone: "07700 900123"
   location: Exampleton, UK
   links:
-    - { label: LinkedIn, url: "https://www.linkedin.com/in/sam-okafor-example/" }
-    - { label: GitHub, url: "https://github.com/sam-okafor-example" }
+    - { label: LinkedIn, url: "https://www.linkedin.com/in/jack-turner-example/" }
+    - { label: GitHub, url: "https://github.com/jack-turner-example" }
 
 # Optional line under the contact block, e.g. a licence or clearance. Leave empty to hide.
 clearance: ""
@@ -119,10 +119,10 @@ experience:
 
 projects:
   - name: Homelab
-    url: "https://github.com/sam-okafor-example/homelab"
+    url: "https://github.com/jack-turner-example/homelab"
     text: Two-node Proxmox setup managed with Terraform and Ansible, with monitoring, backups and tested restores.
   - name: patch-report
-    url: "https://github.com/sam-okafor-example/patch-report"
+    url: "https://github.com/jack-turner-example/patch-report"
     text: Small Python tool that turns package manager output from many hosts into one readable compliance report.
 
 education:

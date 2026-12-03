@@ -1,6 +1,6 @@
-Priya Nair
-priya.nair@example.com | 07700 900456 | Exampleton, UK
-linkedin.com/in/priya-nair-example
+Emily Parker
+emily.parker@example.com | 07700 900456 | Exampleton, UK
+linkedin.com/in/emily-parker-example
 
 3 February 2026
 
@@ -22,4 +22,4 @@ Yours sincerely,
 
 
 
-Priya Nair
+Emily Parker
