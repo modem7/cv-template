@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["pyyaml", "python-docx", "playwright==1.64.1"]
+# dependencies = ["pyyaml", "python-docx", "playwright==1.65.3"]
 # ///
 """Build the CV (DOCX, PDF, MD, TXT) from cv.yaml or another data file."""
 
