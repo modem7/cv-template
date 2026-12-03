@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["playwright==1.64.1"]
+# dependencies = ["playwright==1.65.3"]
 # ///
 """Render a cover letter (Markdown) to a one-page A4 PDF, signed by default."""
 
