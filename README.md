@@ -5,6 +5,7 @@
 [![build](https://github.com/modem7/cv-template/actions/workflows/build.yml/badge.svg)](https://github.com/modem7/cv-template/actions/workflows/build.yml)
 [![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![use this template](https://img.shields.io/badge/-use%20this%20template-2ea44f)](https://github.com/modem7/cv-template/generate)
+[![Built with Claude](https://img.shields.io/badge/built%20with-Claude-D97757?logo=claude&logoColor=white)](https://claude.com/claude-code)
 
 <p align="center">
   <img src="docs/images/cv-linux-sysadmin-page1.png" width="32%" alt="Page one of the example Linux administrator CV">
