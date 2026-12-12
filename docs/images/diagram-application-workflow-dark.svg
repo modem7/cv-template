@@ -9,9 +9,7 @@
       --font-mono: 'Geist Mono', ui-monospace, monospace; }
       #application-workflow-dark-root { font-family: var(--font-sans); color: var(--color-ink); }
       #application-workflow-dark-root .diagram-container { width: 100%; overflow-x: auto; }
-      @media print {
-#application-workflow-dark-root .diagram-container { overflow-x: visible; }
-}</style>
+      #media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }</style>
           <marker id="application-workflow-dark-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bfc0c0"/></marker>
           <marker id="application-workflow-dark-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#f08a59"/></marker>
         </defs>
@@ -36,6 +34,11 @@
         <text x="266" y="331" fill="#949eb2" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">ADDS DRAFT</text>
         <rect x="718" y="322" width="76" height="12" rx="2" fill="#2d3142"/>
         <text x="722" y="331" fill="#949eb2" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">MARKS APPLIED</text>
+
+        <!-- Edge labels: - -ad reads the ad (new_letter.py read_ad); placeholders() finds what you fill in; you run send when done -->
+        <text x="151" y="269" fill="#949eb2" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">--AD</text>
+        <text x="455" y="139" fill="#949eb2" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">PLACEHOLDERS</text>
+        <text x="607" y="269" fill="#949eb2" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">WHEN DONE</text>
 
         <!-- Nodes -->
         <rect x="40" y="115" width="124" height="60" rx="6" fill="#2d3142"/>

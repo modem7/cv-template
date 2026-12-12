@@ -18,7 +18,7 @@
     .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
     h1 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 1.5rem; }
     svg { width: 100%; min-width: 960px; display: block; }
-    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+    #media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
   </style>
 </head>
 <body>
@@ -54,6 +54,11 @@
         <text x="266" y="331" fill="#949eb2" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">ADDS DRAFT</text>
         <rect x="718" y="322" width="76" height="12" rx="2" fill="#2d3142"/>
         <text x="722" y="331" fill="#949eb2" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.06em">MARKS APPLIED</text>
+
+        <!-- Edge labels: --ad reads the ad (new_letter.py read_ad); placeholders() finds what you fill in; you run send when done -->
+        <text x="151" y="269" fill="#949eb2" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">--AD</text>
+        <text x="455" y="139" fill="#949eb2" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">PLACEHOLDERS</text>
+        <text x="607" y="269" fill="#949eb2" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">WHEN DONE</text>
 
         <!-- Nodes -->
         <rect x="40" y="115" width="124" height="60" rx="6" fill="#2d3142"/>
