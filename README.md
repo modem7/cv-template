@@ -41,13 +41,19 @@ It suits anyone comfortable editing a text file, technical or not. The examples 
 
 ## How it works
 
-![cv.yaml is built into Word, PDF, Markdown and text, then checked](docs/images/diagram-build-pipeline.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagram-build-pipeline-dark.svg">
+  <img alt="cv.yaml is built into Word, PDF, Markdown and text, then checked" src="docs/images/diagram-build-pipeline.svg">
+</picture>
 
 ## Quick start
 
 **1. Make your own copy, and make it private.** Click [Use this template](https://github.com/modem7/cv-template/generate) and choose **Private**. Your CV, signature, contacts and salary notes will live in it.
 
-![Use the template, edit in your private repository, and let GitHub Actions build and release](docs/images/diagram-template-flow.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagram-template-flow-dark.svg">
+  <img alt="Use the template, edit in your private repository, and let GitHub Actions build and release" src="docs/images/diagram-template-flow.svg">
+</picture>
 
 **2. Install the tools.** You need [uv](https://docs.astral.sh/uv/), which fetches Python and the libraries for you, and `poppler-utils` for the page checks. On Ubuntu:
 
@@ -117,7 +123,10 @@ variants:
 
 ## Cover letters and applications
 
-![A job ad becomes a draft, you edit it, then send and track it](docs/images/diagram-application-workflow.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagram-application-workflow-dark.svg">
+  <img alt="A job ad becomes a draft, you edit it, then send and track it" src="docs/images/diagram-application-workflow.svg">
+</picture>
 
 Save the ad as a text file, then:
 

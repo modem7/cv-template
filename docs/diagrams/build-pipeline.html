@@ -1,48 +1,114 @@
 <!DOCTYPE html>
-<html lang="en-GB">
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Build pipeline</title>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Geist:wght@400;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:#2d3142;color:#f5f5f5;padding:32px}
-h1{font:400 28px 'Instrument Serif',serif;margin-bottom:16px}
-.wrap{overflow-x:auto}
-svg{display:block;width:100%;min-width:960px}
-.n{font:600 12px 'Geist',sans-serif;fill:#f5f5f5;text-anchor:middle}
-.s{font:400 9px 'Geist Mono',monospace;fill:#bfc0c0;text-anchor:middle}
-.l{font:500 8px 'Geist Mono',monospace;fill:#bfc0c0;text-anchor:middle;letter-spacing:.08em}
-.box{fill:#393e53;stroke:#bfc0c0;stroke-width:1}
-.focal{fill:#43404a;stroke:#f08a59;stroke-width:1.2}
-.a{fill:none;stroke:#bfc0c0;stroke-width:1.2;marker-end:url(#arrow)}
-.d{fill:none;stroke:#bfc0c0;stroke-width:1;stroke-dasharray:4,3;marker-end:url(#arrow)}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Build pipeline</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper: #f5f5f5; --color-ink: #2d3142; --color-muted: #4f5d75;
+      --font-sans: 'Geist', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', 'Noto Serif', serif;
+      --font-mono: 'Geist Mono', ui-monospace, monospace;
+    }
+    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400; letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 960px; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
 </head>
 <body>
-<h1>One YAML file, four formats</h1>
-<div class="wrap">
-<svg viewBox="0 0 960 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="build-pipeline-title build-pipeline-desc">
-<title id="build-pipeline-title">Build pipeline</title>
-<desc id="build-pipeline-desc">cv.yaml is built by build.py into DOCX, PDF, Markdown and text files, and the PDF is checked for page length and layout, sending failures back to the YAML file.</desc>
-<defs><marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bfc0c0"/></marker></defs>
-<rect width="960" height="400" fill="#2d3142"/>
-<path class="a" d="M 192,200 H 296"/>
-<path class="a" d="M 456,184 H 488 Q 496,184 496,176 V 104 Q 496,96 504,96 H 552"/>
-<path class="a" d="M 456,200 H 552"/>
-<path class="a" d="M 456,216 H 488 Q 496,216 496,224 V 296 Q 496,304 504,304 H 552"/>
-<path class="a" d="M 696,200 H 776"/>
-<path class="d" d="M 848,232 V 360 Q 848,368 840,368 H 120 Q 112,368 112,360 V 232"/>
-<rect x="212" y="182" width="64" height="12" fill="#2d3142"/><text class="l" x="244" y="191">VARIANT</text>
-<rect x="436" y="354" width="88" height="10" fill="#2d3142"/><text class="l" x="480" y="362">FIX AND REDO</text>
-<rect class="box" x="32" y="168" width="160" height="64" rx="6"/><text class="n" x="112" y="196">cv.yaml</text><text class="s" x="112" y="214">content · variants</text>
-<rect class="focal" x="296" y="168" width="160" height="64" rx="6"/><text class="n" x="376" y="196">build.py</text><text class="s" x="376" y="214">./build.sh</text>
-<rect class="box" x="552" y="64" width="144" height="64" rx="6"/><text class="n" x="624" y="92">Word</text><text class="s" x="624" y="110">.docx · ATS safe</text>
-<rect class="box" x="552" y="168" width="144" height="64" rx="6"/><text class="n" x="624" y="196">PDF</text><text class="s" x="624" y="214">A4 · Chromium</text>
-<rect class="box" x="552" y="272" width="144" height="64" rx="6"/><text class="n" x="624" y="300">Plain text</text><text class="s" x="624" y="318">.md · .txt</text>
-<rect class="focal" x="776" y="168" width="152" height="64" rx="6"/><text class="n" x="852" y="196">Page checks</text><text class="s" x="852" y="214">2 pages · no widows</text>
-</svg>
-</div>
+  <div class="frame">
+    <p class="eyebrow">Architecture · cv-template</p>
+    <h1>How cv.yaml becomes your CV files</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="build-pipeline-title build-pipeline-desc">
+        <title id="build-pipeline-title">How cv.yaml becomes your CV files</title>
+        <desc id="build-pipeline-desc">cv.yaml is built by build.py into a Word file, a PDF and plain text files, and the PDF goes through page checks; a failed check sends you back to cv.yaml.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+        <!-- Zone: output files. Evidence: build.py build_docx, PDF via Chromium, build_md, build_txt -->
+        <rect x="540" y="76" width="220" height="376" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="604" y="80" width="92" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="650" y="89" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.14em">YOUR FILES</text>
+
+        <!-- Edges first. cv.yaml to build.py: build.py VARIANT_KEYS, ./build.sh --all -->
+        <line x1="190" y1="272" x2="290" y2="272" stroke="#bf4520" stroke-width="1.2" marker-end="url(#arrow-accent)"/>
+        <rect x="214" y="248" width="52" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="240" y="257" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">VARIANT</text>
+
+        <!-- build.py to the three outputs: build.py lines 605-607 -->
+        <path d="M440,256 H492 Q500,256 500,248 V146 Q500,138 508,138 H560" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="440" y1="272" x2="560" y2="272" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <path d="M440,288 H492 Q500,288 500,296 V398 Q500,406 508,406 H560" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- PDF to page checks: build.py page count and widow/orphan checks, build.yml step -->
+        <line x1="730" y1="272" x2="800" y2="272" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- Failed check back to cv.yaml: build.py exits with an error and lists the page -->
+        <path d="M860,304 V492 Q860,500 852,500 H123 Q115,500 115,492 V312" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <rect x="442" y="478" width="76" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="480" y="487" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">FIX AND REDO</text>
+
+        <!-- Edge labels: build_docx uses python-docx; build_pdf drives Playwright; build_md and build_txt are plain Python; the page check reads the PDF with pdfinfo and pdftotext (build.py check) -->
+        <rect x="466" y="194" width="68" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="500" y="203" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">PYTHON-DOCX</text>
+        <text x="520" y="266" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">PLAYWRIGHT</text>
+        <rect x="463" y="341" width="74" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="500" y="350" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">PLAIN PYTHON</text>
+        <text x="765" y="266" fill="#5a6580" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.06em">PDFTOTEXT</text>
+
+        <!-- Nodes -->
+        <rect x="40" y="240" width="150" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="40" y="240" width="150" height="64" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+        <text x="115" y="270" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">cv.yaml</text>
+        <text x="115" y="288" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">content and variants</text>
+
+        <rect x="290" y="240" width="150" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="290" y="240" width="150" height="64" rx="6" fill="#f5f5f5" stroke="#2d3142" stroke-width="1"/>
+        <text x="365" y="270" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">build.py</text>
+        <text x="365" y="288" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">run ./build.sh</text>
+
+        <rect x="560" y="110" width="170" height="56" rx="6" fill="#f5f5f5"/>
+        <rect x="560" y="110" width="170" height="56" rx="6" fill="#f5f5f5" stroke="#2d3142" stroke-width="1"/>
+        <text x="645" y="136" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Word file</text>
+        <text x="645" y="154" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">.docx, ATS safe</text>
+
+        <rect x="560" y="244" width="170" height="56" rx="6" fill="#f5f5f5"/>
+        <rect x="560" y="244" width="170" height="56" rx="6" fill="#f5f5f5" stroke="#2d3142" stroke-width="1"/>
+        <text x="645" y="270" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">PDF</text>
+        <text x="645" y="288" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">A4, made in Chromium</text>
+
+        <rect x="560" y="378" width="170" height="56" rx="6" fill="#f5f5f5"/>
+        <rect x="560" y="378" width="170" height="56" rx="6" fill="#f5f5f5" stroke="#2d3142" stroke-width="1"/>
+        <text x="645" y="404" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Plain text</text>
+        <text x="645" y="422" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">.md and .txt</text>
+
+        <rect x="800" y="244" width="120" height="56" rx="6" fill="#f5f5f5"/>
+        <rect x="800" y="244" width="120" height="56" rx="6" fill="#f5f5f5" stroke="#2d3142" stroke-width="1"/>
+        <text x="860" y="264" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Page checks</text>
+        <text x="860" y="280" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">2 pages at most</text>
+        <text x="860" y="292" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">no widows or orphans</text>
+
+        <!-- Legend -->
+        <line x1="30" y1="540" x2="930" y2="540" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="30" y="560" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.14em">LEGEND</text>
+        <line x1="110" y1="556" x2="140" y2="556" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="150" y="560" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">builds</text>
+        <line x1="230" y1="556" x2="260" y2="556" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <text x="270" y="560" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">if a check fails</text>
+        <rect x="400" y="550" width="16" height="12" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+        <text x="424" y="560" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace">the file you edit</text>
+      </svg>
+    </div>
+  </div>
 </body>
 </html>
