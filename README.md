@@ -30,7 +30,7 @@ It suits anyone comfortable editing a text file, technical or not. The examples 
 | Applicant tracking system friendly | One column, standard headings, no tables, images or text boxes |
 | Tailored variants | Change title and summary, reorder skills and float the most relevant bullets, per job |
 | Layout checks | The build fails over two A4 pages, or when the PDF leaves a widow or orphan |
-| Content checks | Warns about em dashes, inconsistent full stops and untagged bullets |
+| Content checks | Runs [cv-lint](https://github.com/modem7/tooling/tree/master/cv-lint) in Docker: warns about em dashes, inconsistent full stops and untagged bullets. Skipped with a warning if Docker is missing; `--no-lint` turns it off |
 | Rename sections | `section_titles` turns "Open Source & Homelab" into whatever suits you |
 | Cover letters | Generated from a template, with proof points ranked against the job ad |
 | Gap hints | Points out common technology terms in the ad that your CV never mentions |

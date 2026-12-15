@@ -8,10 +8,12 @@
 import argparse
 import copy
 import html
+import json
+import os
 import re
+import shutil
 import subprocess
 import sys
-from collections import Counter
 from pathlib import Path
 
 import yaml
@@ -27,7 +29,8 @@ MAX_PAGES = 2
 FONT = "Calibri"
 ACCENT = "1F3864"
 GREY = "555555"
-EM_DASH = "—"
+# Writing checks run in modem7/tooling's cv-lint image. Override with CV_LINT_IMAGE (a local build, say).
+CV_LINT_IMAGE = os.environ.get("CV_LINT_IMAGE", "ghcr.io/modem7/tooling-cv-lint:0.1.0")
 
 
 class Problems:
@@ -522,6 +525,27 @@ def page_breaks(raw, pdf, pr):
                 pr.err(f"{pdf.name} page {i}: ends with one bullet cut off from its role")
 
 
+def lint_content(path, pr):
+    """Writing checks (dashes, full stops, tags, spacing) come from the cv-lint image."""
+    if not shutil.which("docker"):
+        pr.warn("content checks skipped: docker not found (they run in the cv-lint image)")
+        return
+    path = Path(path).resolve()
+    cmd = ["docker", "run", "--rm", "-v", f"{path.parent}:/work:ro", CV_LINT_IMAGE,
+           "--json", "--no-config", path.name]
+    detail = "could not run"
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        detail = (res.stderr.strip().splitlines() or ["no output"])[-1]
+        data = json.loads(res.stdout)
+    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+        pr.warn(f"content checks skipped: {CV_LINT_IMAGE} failed ({detail})")
+        return
+    for f in data["findings"]:
+        msg = f"{path.name}:{f['line']}: {f['message']} [{f['check']}]"
+        (pr.err if f["severity"] == "error" else pr.warn)(msg)
+
+
 def check(raw, pdf, pr):
     for k in ("name", "title", "contact", "summary", "skills", "experience", "education"):
         if not raw.get(k):
@@ -541,7 +565,6 @@ def check(raw, pdf, pr):
     for i, g in enumerate(raw.get("skills") or []):
         if not g.get("group") or not g.get("items"):
             pr.err(f"skills[{i}] needs group and items")
-    bullets = []
     for i, job in enumerate(raw.get("experience") or []):
         for k in ("company", "role", "start", "end", "bullets"):
             if not job.get(k):
@@ -551,25 +574,10 @@ def check(raw, pdf, pr):
             if not isinstance(b, dict) or not b.get("text"):
                 pr.err(f"{where}: needs a text key")
                 continue
-            if not b.get("tags"):
-                pr.warn(f"{where}: no tags")
-            bullets.append((where, b["text"].rstrip()))
     for i, p in enumerate(raw.get("projects") or []):
         for k in ("name", "url", "text"):
             if not p.get(k):
                 pr.err(f"projects[{i}] missing {k}")
-        if p.get("text"):
-            bullets.append((f"projects[{i}] ({p.get('name')})", p["text"].rstrip()))
-    if bullets:
-        stops = Counter(t.endswith(".") for _, t in bullets)
-        if len(stops) > 1:
-            majority = stops.most_common(1)[0][0]
-            for where, t in bullets:
-                if t.endswith(".") != majority:
-                    pr.warn(f"{where}: {'ends with' if t.endswith('.') else 'lacks'} a full stop, unlike most bullets")
-    for path, s in walk(raw):
-        if EM_DASH in s:
-            pr.warn(f"em dash in {path}: {s.strip()[:60]}")
     if pdf is None:
         pr.warn("PDF skipped, page count not checked")
     elif not pdf.exists():
@@ -623,11 +631,20 @@ def main():
     which.add_argument("--all", action="store_true", help="build and check every variant")
     ap.add_argument("--no-pdf", action="store_true", help="skip the PDF")
     ap.add_argument("--check", action="store_true", help="only run checks against existing output")
+    ap.add_argument("--no-lint", action="store_true", help="skip the cv-lint content checks (they need docker)")
     args = ap.parse_args()
 
     raw = load(Path(args.file).expanduser())
     pre = Problems()
     check(raw, None, pre)
+    if not args.no_lint:
+        lint = Problems()
+        lint_content(Path(args.file).expanduser(), lint)
+        for w in lint.warnings:
+            print(f"warning: {w}")
+        for e in lint.errors:
+            print(f"error: {e}", file=sys.stderr)
+        pre.errors += lint.errors
     if pre.errors:
         sys.exit(report(pre))
     if not args.all:
