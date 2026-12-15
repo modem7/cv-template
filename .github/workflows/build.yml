@@ -44,6 +44,10 @@ jobs:
           PLAYWRIGHT_VERSION: ${{ steps.playwright.outputs.version }}
         run: uvx "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium
 
+      # The content checks run in the cv-lint image; pull it here so a failure is loud.
+      - name: Pull cv-lint
+        run: docker pull "ghcr.io/modem7/tooling-cv-lint:$(grep -oP 'tooling-cv-lint:\K[0-9.]+' build.py | head -1)"
+
       - name: Build every variant (fails over two pages or on a widow or orphan)
         shell: bash
         run: |
