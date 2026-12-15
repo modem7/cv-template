@@ -17,15 +17,15 @@ A CV as code. `cv.yaml` is the single source of truth; everything in `out/` is g
 ./letter.sh list                 # tracker summary
 ```
 
-`build.sh` runs `build.py` through `uv run --script`, so there is no virtualenv to set up. The PDF needs Playwright's headless Chromium and `poppler-utils`. The pdfcheck gate needs Docker; without it the build warns and skips the gate.
+`build.sh` runs `build.py` through `uv run --script`, so there is no virtualenv to set up. The PDF needs Playwright's headless Chromium and `poppler-utils`.
 
 ## Rules for editing the CV
 
 - **Truth first.** Never invent a role, tool, metric or qualification. Reword and reorder what is true. If a number is missing, leave it out and ask the owner.
 - **Edit `cv.yaml` only.** Do not hand-edit anything in `out/`.
-- **Two pages maximum.** The build fails over two pages, and on a widow or orphan in the PDF, found twice: by `build.py` against the YAML, and by the pdfcheck image against the PDF alone (a stranded heading and a near-empty page too). Run `./build.sh --all` after any content change, because a bullet that fits one variant can overflow another.
+- **Two pages maximum.** The build fails over two pages, and on a widow or orphan in the PDF. Run `./build.sh --all` after any content change, because a bullet that fits one variant can overflow another.
 - **Bullets** say what the person did and what it achieved. Start with a verb, end with a full stop, and give each a `tags` list so variants can reorder them.
-- **No em dashes.** The cv-lint check warns on them. It runs from the `ghcr.io/modem7/tooling-cv-lint` image, pinned in `build.py` (`CV_LINT_IMAGE`), so it needs Docker.
+- **No em dashes.** The check warns on them.
 - **ATS-safe layout.** One column, no tables, images or text boxes, plain headings.
 - **Personal data.** Town only, no street address, no date of birth, no photo.
 - **Cover letters** follow `cover-letter/TEMPLATE.md`: specific to the company, claims taken from the proof bank only, gaps stated honestly. `letter.sh pdf` drops `>` guidance and everything after `---`, refuses placeholders and fails over one page.
