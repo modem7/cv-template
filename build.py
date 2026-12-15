@@ -26,6 +26,9 @@ DEFAULT_TITLES = ["Summary", "Skills", "Experience", "Open Source & Homelab",
                   "Education & Certifications", "Volunteering", "Languages"]
 VARIANT_KEYS = {"title", "tagline", "summary", "skill_order", "emphasise_tags"}
 MAX_PAGES = 2
+# Second gate: modem7/tooling's pdfcheck reads the finished PDF alone, so it does
+# not depend on the YAML. Override with PDFCHECK_IMAGE (a local build, say).
+PDFCHECK_IMAGE = os.environ.get("PDFCHECK_IMAGE", "ghcr.io/modem7/tooling-pdfcheck:0.1.0")
 FONT = "Calibri"
 ACCENT = "1F3864"
 GREY = "555555"
@@ -546,6 +549,31 @@ def lint_content(path, pr):
         (pr.err if f["severity"] == "error" else pr.warn)(msg)
 
 
+def pdfcheck(pdf, pr):
+    """Run pdfcheck on the PDF: widows, orphans, a stranded heading, a near-empty page."""
+    if not shutil.which("docker"):
+        pr.warn(f"docker not found, {pdf.name} not checked with pdfcheck")
+        return
+    cmd = ["docker", "run", "--rm", "-v", f"{pdf.parent.resolve()}:/work:ro", PDFCHECK_IMAGE,
+           "--json", "--max-pages", str(MAX_PAGES), pdf.name]
+    try:
+        run = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        pr.err(f"{pdf.name}: pdfcheck timed out")
+        return
+    try:
+        res = json.loads(run.stdout)["files"][0]
+    except (ValueError, KeyError, IndexError):
+        lines = run.stderr.strip().splitlines()
+        why = next((x for x in lines if "rror" in x), lines[-1] if lines else f"exit {run.returncode}")
+        pr.err(f"{pdf.name}: pdfcheck could not run ({why[:160]})")
+        return
+    if res.get("error"):
+        pr.err(f"{pdf.name}: pdfcheck could not read the PDF ({res['error']})")
+    for f in res.get("findings", []):
+        pr.err(f"{pdf.name}: pdfcheck [{f['check']}] {f['message']}" + (f": {f['text']}" if f.get("text") else ""))
+
+
 def check(raw, pdf, pr):
     for k in ("name", "title", "contact", "summary", "skills", "experience", "education"):
         if not raw.get(k):
@@ -590,6 +618,7 @@ def check(raw, pdf, pr):
         else:
             print(f"{pdf.name}: {pages} page(s)")
             page_breaks(raw, pdf, pr)
+            pdfcheck(pdf, pr)
 
 
 def report(pr):
