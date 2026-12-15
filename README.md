@@ -29,7 +29,7 @@ It suits anyone comfortable editing a text file, technical or not. The examples 
 | Four formats | DOCX, PDF, Markdown and plain text from one build |
 | Applicant tracking system friendly | One column, standard headings, no tables, images or text boxes |
 | Tailored variants | Change title and summary, reorder skills and float the most relevant bullets, per job |
-| Layout checks | The build fails over two A4 pages, or when the PDF leaves a widow or orphan |
+| Layout checks | The build fails over two A4 pages, or when the PDF leaves a widow or orphan. A second check, [pdfcheck](https://github.com/modem7/tooling/tree/master/pdfcheck), reads the finished PDF alone and also catches a stranded heading and a near-empty page |
 | Content checks | Warns about em dashes, inconsistent full stops and untagged bullets |
 | Rename sections | `section_titles` turns "Open Source & Homelab" into whatever suits you |
 | Cover letters | Generated from a template, with proof points ranked against the job ad |
@@ -60,6 +60,8 @@ uvx playwright@1.65.3 install --with-deps chromium
 ```
 
 On macOS use `brew install poppler`. On Windows use WSL.
+
+The second layout check runs in a Docker image (`ghcr.io/modem7/tooling-pdfcheck`, set `PDFCHECK_IMAGE` to use another). Without Docker the build warns and skips it; with Docker but no image it fails.
 
 **3. Build the example.**
 
