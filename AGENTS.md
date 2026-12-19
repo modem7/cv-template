@@ -14,6 +14,8 @@ A CV as code. `cv.yaml` is the single source of truth; everything in `out/` is g
 ./letter.sh new --company X --role Y [--ad ad.md]   # draft letter, draft CV.md + tracker row
 ./letter.sh pdf <folder> [--unsigned]  # render Cover-letter.pdf (signed by default)
 ./letter.sh send <folder>        # render signed letter PDF, archive CV.md, mark applied
+./letter.sh check <folder>  # letter's figures and tools vs cv.yaml and the proof bank
+./letter.sh stats             # status counts, reply rate per variant, silent and due rows
 ./letter.sh list                 # tracker summary
 ```
 
@@ -29,6 +31,7 @@ A CV as code. `cv.yaml` is the single source of truth; everything in `out/` is g
 - **ATS-safe layout.** One column, no tables, images or text boxes, plain headings.
 - **Personal data.** Town only, no street address, no date of birth, no photo.
 - **Cover letters** follow `cover-letter/TEMPLATE.md`: specific to the company, claims taken from the proof bank only, gaps stated honestly. `letter.sh pdf` drops `>` guidance and everything after `---`, refuses placeholders and fails over one page.
+- **Fact check:** run `./letter.sh check <folder>` on every letter. Every figure must be in `cv.yaml` or the proof bank, and a tool the CV lacks may appear only as a stated gap. `send` stops on an unbacked figure. Do not use `--skip-fact-check` without asking.
 - **Signature:** replace the sample `cover-letter/signature.png` with your own, and only in a private repo.
 - **Tracker and archive:** `letter.sh new` saves a draft `CV.md` of the chosen variant; `letter.sh send` replaces it with the CV actually sent (Markdown, built fresh) and records `cv_commit` in `meta.yaml`. Never mark a draft as sent. The files hold contacts and salary figures, so the repo must be private.
 

@@ -30,6 +30,14 @@ CV_INPUTS = ["cv.yaml", "build.py", "build.sh"]
 LETTER_PDF = "Cover-letter.pdf"
 CV_MD = "CV.md"
 TOP_PROOFS = 4
+FIT_MIN_TERMS = 3      # fewer technical terms than this in the ad: no score
+FIT_APPLY = 4.0
+FIT_CONSIDER = 3.0
+GHOST_DAYS = 21
+TERMINAL = {"accepted", "rejected", "withdrawn", "ghosted"}
+RESPONDED = ("acknowledged", "screening", "interview", "technical", "offer", "accepted", "rejected")
+FAR_ALONG = ("interview", "technical", "offer", "accepted")
+STATUS_ORDER = ("draft", "applied", *RESPONDED, "withdrawn", "ghosted")
 MONTHS = ("January", "February", "March", "April", "May", "June", "July",
           "August", "September", "October", "November", "December")
 
@@ -310,6 +318,93 @@ def gaps(ad_text):
     return out
 
 
+def gap_rx(item):
+    label, pat, flags = (*item, re.I) if len(item) == 2 else item
+    return label, re.compile(pat, flags)
+
+
+# Terms the alias and phrase tables know about, used to find the ad's technical terms.
+VOCAB = {t for v in ALIASES.values() for t in v} | {w for v in PHRASES.values() for w in v.split()}
+
+
+def support_text(rows):
+    """Everything the CV can truthfully claim: cv.yaml plus the proof bank rows."""
+    return CV.read_text(encoding="utf-8") + "\n" + "\n".join(r["line"] for r in rows)
+
+
+def fit(ad_text, support):
+    """Keyword fit of the ad against the CV: (score 1 to 5, covered, total, missing), or None."""
+    keys = {}
+    for item in GAP_TERMS:
+        label, rx = gap_rx(item)
+        if rx.search(ad_text):
+            keys[label] = bool(rx.search(support))
+    seen = {k.lower() for k in keys}
+    have = terms(support)
+    for t in sorted(terms(ad_text) & VOCAB):
+        if t not in seen:
+            keys[t] = t in have
+    if len(keys) < FIT_MIN_TERMS:
+        return None
+    covered = sum(keys.values())
+    return (round(1 + 4 * covered / len(keys), 1), covered, len(keys),
+            sorted(k for k, v in keys.items() if not v))
+
+
+def fit_advice(score):
+    if score >= FIT_APPLY:
+        return "worth the evening"
+    if score >= FIT_CONSIDER:
+        return "check the gaps before you spend the evening"
+    return "weak fit: skip unless you have a reason the keywords miss"
+
+
+NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?(?:\s?[MmKk]\b)?")
+
+
+def norm_number(raw):
+    n = re.sub(r"\s", "", raw).replace(",", "").lower()
+    return str(int(n)) if n.isdigit() else n
+
+
+def numbers(text):
+    """Map each normalised figure in text to the form written. Years are ignored."""
+    found = {}
+    for m in NUMBER.finditer(text):
+        n = norm_number(m.group(0))
+        if re.fullmatch(r"(19|20)\d\d", n):
+            continue
+        found.setdefault(n, m.group(0).strip().rstrip(","))
+    return found
+
+
+def letter_body(text):
+    """The prose of a letter: from the greeting to the sign-off, before the proof bank."""
+    lines = text.splitlines()
+    for i, l in enumerate(lines):
+        if l.strip() == "---":
+            lines = lines[:i]
+            break
+    start = next((i for i, l in enumerate(lines) if l.startswith("Dear ")), 0)
+    return "\n".join(l for l in lines[start:] if not l.lstrip().startswith(">"))
+
+
+def fact_check(letter_text, support):
+    """Figures and tools the letter claims that cv.yaml and the proof bank do not back.
+
+    Figures block a send. Tools only prompt a second look: a plainly stated gap names one on purpose.
+    """
+    body = letter_body(letter_text)
+    known = numbers(support)
+    bad_numbers = [raw for n, raw in numbers(body).items() if n not in known]
+    bad_tools = []
+    for item in GAP_TERMS:
+        label, rx = gap_rx(item)
+        if rx.search(body) and not rx.search(support):
+            bad_tools.append(label)
+    return bad_numbers, bad_tools
+
+
 # ---------- letter ----------
 
 def header_lines(cv):
@@ -390,6 +485,7 @@ def cmd_new(args):
     else:
         kept, how = rows, "full table, no --ad or --themes"
     gap_list = gaps(ad_text) if ad_text is not None else None
+    fit_result = fit(ad_text, support_text(rows)) if ad_text is not None else None
 
     track = not args.no_track
     if track:
@@ -412,7 +508,8 @@ def cmd_new(args):
     meta = {
         "company": args.company, "role": args.role, "url": args.url or "", "ref": args.ref or "",
         "source": args.source or "", "contact": args.contact or "", "variant": args.variant,
-        "status": "draft", "created": today.isoformat(), "sent": None,
+        "status": "draft", "fit": fit_result[0] if fit_result else None,
+        "created": today.isoformat(), "sent": None,
         "cv_commit": None, "cv_dirty": None, "notes": "",
     }
 
@@ -463,6 +560,16 @@ def cmd_new(args):
                 print(f"  {mark}{n:>2}  {r['theme']:<20} {', '.join(hit)}")
         if any(s[0] for s in scored):
             print("  (* kept; score = distinct ad terms matched)")
+    if ad_text is not None:
+        if fit_result:
+            score, got, total, missing = fit_result
+            print(f"Fit:          {score} / 5, {got} of {total} technical terms in the ad are on your CV: "
+                  f"{fit_advice(score)}")
+            if missing:
+                print(f"              not on your CV: {', '.join(missing)}")
+            print("              a keyword count, not a judgement: read the ad yourself too")
+        else:
+            print("Fit:          not scored (the ad names too few technical terms)")
     if gap_list is not None:
         print(f"Gaps:         {', '.join(gap_list) if gap_list else 'none from the built-in list'}")
         if gap_list:
@@ -531,6 +638,10 @@ def cmd_send(args):
     cv = load_yaml(CV)
     variant = meta.get("variant") or "default"
     check_variant(cv, variant)
+    if not args.skip_fact_check:
+        bad_numbers, bad_tools = run_fact_check(folder)
+        if bad_numbers and not args.dry_run:
+            die("fact check failed: fix the letter, or use --skip-fact-check. Nothing was sent or recorded.", 1)
     header, trows, eol = read_tracker()
     frel = rel(folder)
     match = [r for r in trows if r["folder"] == frel]
@@ -585,6 +696,31 @@ def cmd_send(args):
     print(f"Tracker:      {'row updated' if match else 'not updated'}")
 
 
+def run_fact_check(folder):
+    """Print what the letter claims beyond the CV. Returns (figures, tools)."""
+    letter = folder / "cover-letter.md"
+    if not letter.is_file():
+        die(f"{rel(folder)} has no cover-letter.md")
+    _, _, rows = parse_proofs(TEMPLATE.read_text(encoding="utf-8").splitlines())
+    bad_numbers, bad_tools = fact_check(letter.read_text(encoding="utf-8"), support_text(rows))
+    if bad_numbers:
+        print(f"Fact check:   figures in the letter that cv.yaml and the proof bank do not have: "
+              f"{', '.join(bad_numbers)}")
+        print("              back each one up or remove it (a number from the ad is not yours)")
+    if bad_tools:
+        print(f"Fact check:   tools in the letter that are not on your CV: {', '.join(bad_tools)}")
+        print("              fine if the letter says plainly you have not used them, otherwise remove")
+    if not bad_numbers and not bad_tools:
+        print("Fact check:   every figure and tool in the letter is on your CV or in the proof bank")
+    return bad_numbers, bad_tools
+
+
+def cmd_check(args):
+    bad_numbers, _ = run_fact_check(find_app(args.app))
+    if bad_numbers:
+        sys.exit(1)
+
+
 def cmd_pdf(args):
     folder = find_app(args.app)
     letter = folder / "cover-letter.md"
@@ -610,6 +746,64 @@ def cmd_list(_args):
         print("  ".join(v.ljust(w) for v, w in zip(t, widths)).rstrip())
 
 
+def parse_day(value, what):
+    try:
+        return dt.date.fromisoformat(value)
+    except ValueError:
+        warn(f"{what}: '{value}' is not a YYYY-MM-DD date, skipped")
+        return None
+
+
+def cmd_stats(args):
+    _, rows, _ = read_tracker()
+    if not rows:
+        print("No applications yet.")
+        return
+    today = dt.date.fromisoformat(args.today) if args.today else dt.date.today()
+    by_status = {}
+    for r in rows:
+        by_status[r["status"]] = by_status.get(r["status"], 0) + 1
+    order = [s for s in STATUS_ORDER if s in by_status] + sorted(set(by_status) - set(STATUS_ORDER))
+    print("Status:       " + ", ".join(f"{s} {by_status[s]}" for s in order))
+
+    sent = [r for r in rows if r["status"] != "draft"]
+    variants = {}
+    for r in sent:
+        v = variants.setdefault(r["variant"] or "default", [0, 0, 0])
+        v[0] += 1
+        v[1] += r["status"] in RESPONDED
+        v[2] += r["status"] in FAR_ALONG
+    if variants:
+        table = [["variant", "sent", "replied", "interview+", "reply rate"]]
+        for name, (n, replied, far) in sorted(variants.items()):
+            table.append([name, str(n), str(replied), str(far), f"{round(100 * replied / n)}%"])
+        widths = [max(len(t[i]) for t in table) for i in range(5)]
+        print("By CV variant (current status only: a later rejection hides an earlier interview):")
+        for t in table:
+            print("  " + "  ".join(v.ljust(w) for v, w in zip(t, widths)).rstrip())
+    else:
+        print("Nothing sent yet, so no reply rates.")
+
+    stale = []
+    for r in rows:
+        if r["status"] == "applied":
+            d = parse_day(r["date_applied"], f"{r['company']} date_applied")
+            if d and (today - d).days >= GHOST_DAYS:
+                stale.append(f"{r['company']} / {r['role']} ({(today - d).days} days)")
+    if stale:
+        print(f"Silent {GHOST_DAYS}+ days (mark ghosted, keep the row):")
+        print("".join(f"  - {s}\n" for s in stale), end="")
+    due = []
+    for r in rows:
+        if r["status"] not in TERMINAL and r.get("next_date"):
+            d = parse_day(r["next_date"], f"{r['company']} next_date")
+            if d and d <= today:
+                due.append(f"{r['company']} / {r['role']}: {r.get('next_action') or 'no action noted'} (due {d})")
+    if due:
+        print("Next action due:")
+        print("".join(f"  - {s}\n" for s in due), end="")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -631,16 +825,22 @@ def main():
     s = sub.add_parser("send", help=f"render the signed letter PDF, build and check the CV, archive it as {CV_MD} and mark the application applied")
     s.add_argument("app", help="folder path or slug, e.g. acme-robotics-platform-engineer")
     s.add_argument("--force", action="store_true", help="send with placeholders left, or send again")
+    s.add_argument("--skip-fact-check", action="store_true", help="send even if the letter has figures the CV lacks")
     s.add_argument("--dry-run", action="store_true", help="show what would happen, build and write nothing")
     p = sub.add_parser("pdf", help=f"render cover-letter.md to {LETTER_PDF} in the application folder")
     p.add_argument("app", help="folder path or slug, e.g. acme-robotics-platform-engineer")
     p.add_argument("--unsigned", action="store_true", help="leave the signature space blank (drafts, wet ink)")
+    c = sub.add_parser("check", help="check the letter's figures and tools against cv.yaml and the proof bank")
+    c.add_argument("app", help="folder path or slug, e.g. acme-robotics-platform-engineer")
     sub.add_parser("list", help="list applications from the tracker")
+    st = sub.add_parser("stats", help="status counts, reply rate per CV variant, silent and due applications")
+    st.add_argument("--today", help=argparse.SUPPRESS)
     argv = sys.argv[1:]
-    if not argv or argv[0] not in ("new", "send", "pdf", "list", "-h", "--help"):
+    if not argv or argv[0] not in ("new", "send", "pdf", "check", "list", "stats", "-h", "--help"):
         argv = ["new", *argv]
     args = ap.parse_args(argv)
-    {"new": cmd_new, "send": cmd_send, "pdf": cmd_pdf, "list": cmd_list}[args.cmd](args)
+    {"new": cmd_new, "send": cmd_send, "pdf": cmd_pdf, "check": cmd_check,
+     "list": cmd_list, "stats": cmd_stats}[args.cmd](args)
 
 
 if __name__ == "__main__":

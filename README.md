@@ -125,10 +125,16 @@ Save the ad as a text file, then:
 ./letter.sh new --company "Brightwater Analytics" --role "Platform Engineer" --ad ad.md --variant platform
 ```
 
-This creates a folder in `applications/`, picks the best rows from the proof bank in [`cover-letter/TEMPLATE.md`](cover-letter/TEMPLATE.md), lists possible gaps and adds a `draft` row to the [tracker](tracker/README.md). It also saves `CV.md`, a draft copy of the chosen variant, so you can see which CV the application uses. Fill in the placeholders and preview:
+This creates a folder in `applications/`, picks the best rows from the proof bank in [`cover-letter/TEMPLATE.md`](cover-letter/TEMPLATE.md), prints a keyword fit score out of 5 (a count of the ad's technical terms that your CV has, not a judgement), lists possible gaps and adds a `draft` row to the [tracker](tracker/README.md). It also saves `CV.md`, a draft copy of the chosen variant, so you can see which CV the application uses. Fill in the placeholders and preview:
 
 ```bash
 ./letter.sh pdf <folder> --unsigned
+```
+
+Check the letter only claims what you can back up. It lists figures that `cv.yaml` and the proof bank do not have, and tools your CV does not mention:
+
+```bash
+./letter.sh check <folder>
 ```
 
 When you are happy, render the signed letter, archive the CV you sent as `CV.md` (rebuilt fresh, so a one-off edit to `cv.yaml` is captured) and mark it applied:
@@ -138,7 +144,8 @@ When you are happy, render the signed letter, archive the CV you sent as `CV.md`
 ```
 
 ```bash
-./letter.sh list
+./letter.sh list    # one line per application
+./letter.sh stats   # status counts, reply rate per CV variant, silent and due rows
 ```
 
 There is a worked example in [`applications/`](applications/). Before sending anything signed, replace the sample [`cover-letter/signature.png`](cover-letter/signature.png) with your own: a dark signature on white, cropped fairly tight.
@@ -170,7 +177,7 @@ git push origin v1.0.0
 | --- | --- |
 | `cv.yaml` | Your content, skills and variants |
 | `build.py`, `build.sh` | Generator and checks |
-| `new_letter.py`, `letter.sh` | Applications: `new`, `pdf`, `send`, `list` |
+| `new_letter.py`, `letter.sh` | Applications: `new`, `pdf`, `check`, `send`, `list`, `stats` |
 | `letter_pdf.py` | Renders a cover letter to a one-page PDF |
 | `cover-letter/` | Letter template, proof bank and signature |
 | `applications/`, `tracker/` | What you sent, and where each application stands |

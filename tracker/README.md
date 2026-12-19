@@ -32,6 +32,7 @@ which version of the CV is working.
 ## Habits that make it useful
 
 - `./letter.sh new` adds the row as `draft`, and `./letter.sh send` marks it `applied`. Edit the other columns by hand as things progress.
+- `./letter.sh stats` shows reply rate per CV variant, rows silent for 21 days (mark them `ghosted`) and next actions that are due.
 - Fill `next_date` every time, and check the file once a week for rows that are due.
 - Quote any field that contains a comma.
 - Keep your copy private, because the file holds contacts and salary figures.
