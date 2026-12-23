@@ -15,6 +15,19 @@
 
 Every name, employer and number in this repository is fictional.
 
+## Make a CV in your browser
+
+**[cv.modem7.com](https://cv.modem7.com)**: fill in a form and download your CV. Nothing to install, no Git and no YAML.
+
+| Feature | Detail |
+| --- | --- |
+| Downloads | PDF, Word, plain text and Markdown, built by the same `build.py` as this repository |
+| Private | Your details stay in your browser and are not uploaded. The page saves a draft on your computer, and "Clear everything" removes it |
+| PDF | Choose "Save as PDF" in the print window and turn off "Headers and footers" |
+| Best on | A desktop or laptop. Phones are not fully supported |
+
+The form covers a single CV. For tailored variants, cover letters and application tracking, use the template below.
+
 ## Why
 
 Editing a CV in a word processor means fighting the layout, losing track of which version you sent, and rewriting the same paragraphs for each job. Here your content is data. The layout is generated, checked and repeatable, and Git remembers every version.
@@ -56,7 +69,7 @@ sudo apt-get install -y poppler-utils fonts-crosextra-carlito
 ```
 
 ```bash
-uvx playwright@1.65.3 install --with-deps chromium
+uvx playwright@1.66.1 install --with-deps chromium
 ```
 
 On macOS use `brew install poppler`. On Windows use WSL.
@@ -182,6 +195,8 @@ git push origin v1.0.0
 | `cover-letter/` | Letter template, proof bank and signature |
 | `applications/`, `tracker/` | What you sent, and where each application stands |
 | `examples/` | Further example people |
+| `web/` | The browser form and its tests |
+| `.github/workflows/pages.yml` | Deploys the form from this repository. It is skipped in copies |
 | `.github/workflows/build.yml` | CI build and release |
 | `scripts/screenshots.sh` | Regenerates the CV and cover letter images in this README |
 | `docs/` | README images, and the HTML sources of the diagrams |
