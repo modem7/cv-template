@@ -1,0 +1,82 @@
+:root {
+  color-scheme: dark;
+  --bg: #14171c;
+  --card: #1d2229;
+  --field: #111418;
+  --text: #e8eaed;
+  --muted: #a9b0ba;
+  --line: #6f7a88;
+  --accent: #8fb4ff;
+  --on-accent: #10131a;
+  --error: #ff9c94;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --card: #fff;
+  --field: #fff;
+  --text: #1a1d21;
+  --muted: #4f5762;
+  --line: #858d98;
+  --accent: #1f3864;
+  --on-accent: #fff;
+  --error: #a4160c;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 1rem;
+  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.45 system-ui, sans-serif;
+  overflow-wrap: break-word;
+}
+header, main { max-width: 46rem; margin: 0 auto; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+h1 { font-size: 1.6rem; margin: 0; }
+h2 { font-size: 1.2rem; margin: 0 0 0.75rem; }
+.note { border-left: 4px solid var(--accent); padding: 0.5rem 0.75rem; background: var(--card); }
+.warning { border-left-color: var(--error); position: sticky; top: 0; z-index: 1; }
+.no-draft .kept { display: none; }
+section, details {
+  background: var(--card);
+  border-radius: 8px;
+  padding: 1rem;
+  margin: 0 0 1rem;
+}
+summary { cursor: pointer; font-size: 1.2rem; font-weight: bold; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0 0 1rem; padding: 0.75rem; min-width: 0; }
+legend { font-weight: bold; padding: 0 0.3rem; }
+.field { margin: 0 0 0.75rem; }
+label { display: block; font-weight: 600; }
+.required { font-weight: normal; color: var(--muted); font-size: 0.875rem; }
+.hint { color: var(--muted); font-size: 0.875rem; margin: 0.15rem 0 0.35rem; }
+input, textarea {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.45rem 0.6rem;
+}
+textarea { resize: vertical; }
+::placeholder { color: var(--muted); }
+[aria-invalid="true"] { border: 2px solid var(--error); }
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: bold; }
+button:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.5rem; }
+#errors { border: 2px solid var(--error); border-radius: 6px; padding: 0 0.75rem; margin: 0 0 1rem; }
+#errors a { color: var(--error); }
+/* Off screen rather than display:none, which some browsers print as a blank page. */
+#print-frame { position: fixed; left: -10000px; top: 0; width: 210mm; height: 297mm; border: 0; }
