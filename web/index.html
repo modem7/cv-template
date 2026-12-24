@@ -20,14 +20,17 @@
   <p id="no-draft" class="note warning" role="alert" hidden>This browser cannot save a draft. What you type may be lost if you close or reload the page, so download your CV before you leave.</p>
   <noscript><p class="note">This page needs JavaScript. Please switch it on and reload.</p></noscript>
   <p>Fields marked "required" must be filled in before you can download or save.</p>
-  <p id="loading" class="note loading" hidden><span class="spinner" aria-hidden="true"></span>Getting ready. "Try an example", saved files and downloads will work when this finishes.</p>
+  <p id="loading" class="note loading" hidden><span class="spinner" aria-hidden="true"></span>Getting ready. "Try an example", your files and downloads will work when this finishes.</p>
   <div class="buttons" id="open-buttons">
     <button type="button" id="blank">Start blank</button>
     <button type="button" id="example" class="needs-python" disabled>Try an example</button>
     <button type="button" id="open" class="needs-python" aria-describedby="open-hint" disabled>Open a saved file</button>
     <input type="file" id="file" accept=".yaml,.yml" hidden>
+    <button type="button" id="linkedin" class="needs-python" aria-describedby="linkedin-hint" disabled>Use a LinkedIn PDF</button>
+    <input type="file" id="linkedin-file" accept=".pdf" hidden>
   </div>
-  <p class="hint" id="open-hint">"Open a saved file" takes the <code>.yaml</code> file that "Save my details" gave you, or a <code>cv.yaml</code> from the CV template. It cannot read a PDF, Word or Markdown file, or a LinkedIn export.</p>
+  <p class="hint" id="open-hint">"Open a saved file" takes the <code>.yaml</code> file that "Save my details" gave you, or a <code>cv.yaml</code> from the CV template. It cannot read a PDF, Word or Markdown file.</p>
+  <p class="hint" id="linkedin-hint">"Use a LinkedIn PDF" takes the file from "Save to PDF" on your LinkedIn profile, with LinkedIn set to English. It is read on this device.</p>
   <p id="open-message" role="status"></p>
   <form id="cv-form" autocomplete="off" novalidate></form>
  </div>

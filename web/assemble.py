@@ -4,7 +4,7 @@
     python web/assemble.py --out DIR [--cache DIR]
     python web/assemble.py --refresh
 
-It copies the page, bridge.py and build.py, then downloads the files listed in
+It copies the page, bridge.py, linkedin.py and build.py, then downloads the files listed in
 assets.json and checks each against its pinned SHA-256.
 
 --refresh is for after a version bump in assets.json: it rewrites the URLs that
@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parent
-PAGE_FILES = ["index.html", "app.js", "style.css", "bridge.py"]
+PAGE_FILES = ["index.html", "app.js", "style.css", "bridge.py", "linkedin.py"]
 PYPI = "https://pypi.org/pypi"
 PYODIDE_DIR = re.compile(r"/pyodide/v[^/]+/full/")
 

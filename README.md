@@ -24,6 +24,7 @@ Every name, employer and number in this repository is fictional.
 | Downloads | PDF, Word, plain text and Markdown, built by the same `build.py` as this repository |
 | Preview | Shows your CV as you type, and warns when it looks longer than two pages |
 | Example | "Try an example" fills the form with a made-up CV |
+| LinkedIn | "Use a LinkedIn PDF" fills the form from your profile's "Save to PDF" file (LinkedIn set to English). Check what it filled and add your skills, which are not read |
 | Saved files | "Save my details" gives you a file such as `Jane_Doe_CV.yaml`. Open it later to carry on, or rename it to `cv.yaml` for the template below |
 | Private | Your details stay in your browser and are not uploaded. The page saves a draft on your computer, and "Clear everything" removes it |
 | PDF | Choose "Save as PDF" in the print window and turn off "Headers and footers" |

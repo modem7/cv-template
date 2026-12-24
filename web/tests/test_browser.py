@@ -22,12 +22,13 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "build.py").is_file())
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(Path(__file__).resolve().parent)]
 
 import yaml  # noqa: E402
 from playwright.sync_api import expect, sync_playwright  # noqa: E402
 
 import build  # noqa: E402
+import linkedin_pdf  # noqa: E402
 
 READY_MS = 120_000
 DRAFT_KEY = "cv-web-form:draft"
@@ -224,6 +225,10 @@ class Page(unittest.TestCase):
     def open_file(self, content, name="cv.yaml"):
         data = content if isinstance(content, bytes) else content.encode("utf-8")
         self.page.set_input_files("#file", files=[{"name": name, "mimeType": "text/yaml", "buffer": data}])
+
+    def open_pdf(self, content):
+        self.page.set_input_files("#linkedin-file",
+                                  files=[{"name": "Profile.pdf", "mimeType": "application/pdf", "buffer": content}])
 
     def open_own_file(self):
         self.open()
@@ -703,9 +708,11 @@ class Page(unittest.TestCase):
         self.open()
         hint = self.page.locator("#open-hint")
         expect(hint).to_be_visible()
-        for words in (".yaml", "Save my details", "PDF", "LinkedIn"):
+        for words in (".yaml", "Save my details", "PDF"):
             expect(hint).to_contain_text(words)
         expect(self.page.locator("#open")).to_have_attribute("aria-describedby", "open-hint")
+        expect(self.page.locator("#linkedin-hint")).to_contain_text("Save to PDF")
+        expect(self.page.locator("#linkedin")).to_have_attribute("aria-describedby", "linkedin-hint")
 
     def test_an_example_that_cannot_be_fetched_is_not_called_damaged(self):
         self.open()
@@ -783,6 +790,50 @@ class Page(unittest.TestCase):
         expect(self.page.locator("#errors")).to_contain_text("before saving")
         self.page.wait_for_timeout(500)
         self.assertEqual(self.downloads, [])
+
+    def test_a_linkedin_pdf_fills_the_form(self):
+        self.open()
+        self.open_pdf(linkedin_pdf.make())
+        want = linkedin_pdf.EXPECTED
+        expect(self.field("name")).to_have_value(want["name"])
+        expect(self.field("contact.links.1.url")).to_have_value("https://example.com/zoe")
+        expect(self.field("experience.2.company")).to_have_value("Sample Ltd")
+        expect(self.field("education")).to_have_value("\n".join(want["education"]))
+        expect(self.field("section_titles.projects")).to_have_value("Projects")
+        expect(self.page.locator("#open-message")).to_contain_text("add your skills")
+        self.assertEqual(self.dialogs, [], "nothing to lose")
+        self.fill("skills.0.group", "Office")
+        self.fill("skills.0.items", "Filing")
+        got = self.download("md", "Zoe_Example_CV").decode("utf-8").replace("\r\n", "\n")
+        data = {**want, "skills": [{"group": "Office", "items": ["Filing"]}],
+                "section_titles": {"projects": "Projects"}}
+        self.assertEqual(got, build.build_md(data))
+
+    def test_a_linkedin_pdf_asks_before_replacing_typed_details(self):
+        self.open()
+        self.fill("name", "Typed Name")
+        self.accept = False
+        self.open_pdf(linkedin_pdf.make())
+        expect(self.page.locator("#linkedin")).to_be_enabled()
+        self.page.wait_for_timeout(200)
+        self.assertEqual(self.dialogs, ["confirm"])
+        expect(self.field("name")).to_have_value("Typed Name")
+        self.accept = True
+        self.open_pdf(linkedin_pdf.make())
+        expect(self.field("name")).to_have_value("Zoe Example")
+
+    def test_another_pdf_shows_a_message_and_keeps_the_form(self):
+        self.open()
+        self.fill("name", "Typed Name")
+        message = self.page.locator("#open-message")
+        for content, wanted in ((linkedin_pdf.make([[(72, 700, 12, "0 g", "A letter")]]), "does not look like"),
+                                (b"not a pdf", "could not be read as a PDF"),
+                                (b"%PDF-1.4\n" + b" " * 5_000_000, "too big")):
+            with self.subTest(wanted):
+                self.open_pdf(content)
+                expect(message).to_contain_text(wanted)
+                expect(self.field("name")).to_have_value("Typed Name")
+        self.assertEqual(self.dialogs, [])
 
     def test_a_default_variant_that_changes_the_form_is_noted(self):
         self.open()

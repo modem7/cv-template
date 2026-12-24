@@ -45,7 +45,9 @@ const MIME = {
 };
 
 const FILE_LIMIT = 1_000_000; // bytes, as in bridge.py, which gives the message
+const PDF_LIMIT = 5_000_000; // likewise
 const UNREADABLE = "This file could not be read. It may be damaged, or not a saved CV.";
+const UNREADABLE_PDF = "This file could not be read as a PDF. The form is unchanged.";
 const NO_EXAMPLE = "The example could not load. Check your connection and try again.";
 const BAD_DEFAULT = "The default variant in this file cannot be used."; // as bridge.py words it
 
@@ -672,20 +674,27 @@ $("#blank").addEventListener("click", () => {
   if (mayReplace()) startBlank();
 });
 
-// Fills the form from a saved file that `read` returns. A file that cannot be read changes nothing.
-async function openSaved(read, done, failed) {
-  const buttons = [$("#example"), $("#open")];
+function parseYaml(text) {
+  const result = JSON.parse(bridge.open_yaml(text));
+  // Without a heading of its own, a file's projects are headed as the command line heads them.
+  if (result.data) result.data.section_titles = { projects: BUILD_PROJECTS_HEADING, ...result.data.section_titles };
+  return result;
+}
+
+const parseLinkedIn = (bytes) => JSON.parse(bridge.open_linkedin(bytes));
+
+// Fills the form from a file that `read` returns. A file that cannot be read changes nothing.
+async function openSaved(read, done, failed, parse = parseYaml) {
+  const buttons = [$("#example"), $("#open"), $("#linkedin")];
   const message = $("#open-message");
   for (const button of buttons) button.disabled = true;
   message.textContent = "";
   try {
-    const { data, error } = JSON.parse(bridge.open_yaml(await read()));
+    const { data, error } = parse(await read());
     if (error) {
       message.textContent = error;
       return;
     }
-    // Without a heading of its own, a file's projects are headed as the command line heads them.
-    data.section_titles = { projects: BUILD_PROJECTS_HEADING, ...data.section_titles };
     const next = toState(data);
     if (!mayReplace()) return;
     replaceForm(next);
@@ -713,6 +722,17 @@ $("#file").addEventListener("change", (event) => {
     const bytes = await file.slice(0, FILE_LIMIT + 1).arrayBuffer();
     return new TextDecoder("utf-8", { fatal: file.size <= FILE_LIMIT }).decode(bytes);
   }, "Your saved file is in the form.", UNREADABLE);
+});
+
+$("#linkedin").addEventListener("click", () => $("#linkedin-file").click());
+
+$("#linkedin-file").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  openSaved(async () => new Uint8Array(await file.slice(0, PDF_LIMIT + 1).arrayBuffer()),
+    "Your LinkedIn profile is in the form. Check every field and add your skills: they are not read from the PDF.",
+    UNREADABLE_PDF, parseLinkedIn);
 });
 
 // ---------- theme ----------
@@ -749,11 +769,11 @@ async function startPython() {
     const python = await loadPyodide({ indexURL: base });
     const wheels = await (await fetchFile("pyodide/wheels.json")).json();
     await python.loadPackage(wheels.map((name) => base + name));
-    for (const file of ["build.py", "bridge.py"]) {
+    for (const file of ["build.py", "linkedin.py", "bridge.py"]) {
       python.FS.writeFile(file, await (await fetchFile(file)).text());
     }
     // loadPackage only logs a failure, and build.py imports docx when first used.
-    python.runPython("import docx, lxml, yaml");
+    python.runPython("import docx, lxml, pypdf, yaml");
     bridge = python.pyimport("bridge");
     for (const button of document.querySelectorAll(".needs-python")) button.disabled = false;
     changed();

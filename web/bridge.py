@@ -14,6 +14,7 @@ from pathlib import Path
 import yaml
 
 import build
+import linkedin
 
 # Characters XML (and so DOCX) cannot hold; they arrive with text pasted from other documents.
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
@@ -24,6 +25,7 @@ HOST_AND_PORT = re.compile(r"^(localhost|[^/?#:]+\.[^/?#:]+):\d+([/?#]|$)", re.I
 BULLET_MARK = re.compile(r"^(?:•|[-*](?=\s|$))\s*")
 DOCX_PROPERTY_LIMIT = 255  # python-docx refuses a longer document title, author or subject
 FILE_LIMIT = 1_000_000  # bytes
+PDF_LIMIT = 5_000_000  # bytes
 # A file's aliases can repeat one value without end (or contain itself), so what it expands to is limited.
 SIZE_LIMIT = 4_000_000
 DEPTH_LIMIT = 50
@@ -363,6 +365,21 @@ def open_yaml(text):
         return _refuse("This file holds too much to be a saved CV.")
     except Exception:  # PyYAML raises many kinds of error, not only its own, on a damaged file
         return _refuse("This file could not be read. It may be damaged, or not a saved CV.")
+
+
+def open_linkedin(data):
+    """A LinkedIn profile saved as PDF, as `{"data": ...}` for the form, or `{"error": ...}`."""
+    data = bytes(data.to_py() if hasattr(data, "to_py") else data)  # the page passes a JavaScript array
+    if len(data) > PDF_LIMIT:
+        return _refuse("This file is too big to be a LinkedIn profile: the limit is 5 MB.")
+    try:
+        profile = linkedin.read(data)
+    except linkedin.NotAProfile:
+        return _refuse("This PDF does not look like a LinkedIn profile saved with \"Save to PDF\" in English. "
+                       "The form is unchanged.")
+    except Exception:  # pypdf raises many kinds of error on a damaged file
+        return _refuse("This file could not be read as a PDF. The form is unchanged.")
+    return json.dumps({"data": normalise(profile)})
 
 
 def save_yaml(data_json):

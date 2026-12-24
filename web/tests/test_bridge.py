@@ -12,12 +12,13 @@ from pathlib import Path
 
 WEB = Path(__file__).resolve().parents[1]
 ROOT = next(p for p in WEB.parents if (p / "build.py").is_file())
-sys.path[:0] = [str(WEB), str(ROOT)]
+sys.path[:0] = [str(WEB), str(ROOT), str(WEB / "tests")]
 
 import yaml  # noqa: E402
 
 import bridge  # noqa: E402
 import build  # noqa: E402
+import linkedin_pdf  # noqa: E402
 
 # In the source repo the root cv.yaml is private, so the fictional one is under public/.
 # The published template has no public/ folder and its root cv.yaml is the example.
@@ -490,6 +491,101 @@ class Filename(unittest.TestCase):
         for name in ("///", "", "  ", "..", None):
             with self.subTest(name=name):
                 self.assertEqual(self.name(name, "txt"), "CV.txt")
+
+
+
+class LinkedInTest(unittest.TestCase):
+    def opened(self, content):
+        return json.loads(bridge.open_linkedin(content))
+
+    def test_a_profile_fills_the_form(self):
+        self.assertEqual(self.opened(linkedin_pdf.make())["data"], linkedin_pdf.EXPECTED)
+
+    def test_what_it_gives_builds_once_skills_are_added(self):
+        data = self.opened(linkedin_pdf.make())["data"]
+        data["skills"] = [{"group": "Office", "items": ["Filing"]}]
+        self.assertEqual(errors(data), [])
+        bridge.make(json.dumps(data), "md")
+
+    def test_another_pdf_is_refused(self):
+        page = [(72, 700, 26, "0 g", "Meeting notes"), (72, 660, 15.75, "0 g", "Summary"),
+                (72, 640, 12, "0 g", "Nothing to report.")]
+        for content in (linkedin_pdf.make([page]), linkedin_pdf.make([[]]),
+                        linkedin_pdf.make([[]] * 41)):
+            self.assertIn("does not look like a LinkedIn profile", self.opened(content)["error"])
+
+    def test_a_file_that_is_not_a_pdf_is_refused(self):
+        for content in (b"", b"name: Sam Example\n", b"%PDF-1.4\nbroken"):
+            with self.subTest(content):
+                self.assertIn("could not be read as a PDF", self.opened(content)["error"])
+
+    def test_a_big_file_is_refused(self):
+        self.assertIn("too big", self.opened(b"%PDF" + b" " * bridge.PDF_LIMIT)["error"])
+
+    def profile(self, side=(), main=()):
+        """A profile holding only what is given under Contact and under Experience."""
+        page = [(22, 738, 13, "1 g", "Contact"), (224, 726, 26, "0 g", "Zoe Example"),
+                (224, 502, 15.75, "0 g", "Experience")]
+        page += [(22, 718 - 12 * i, 10.5, "1 g", text) for i, text in enumerate(side)]
+        page += [(224, 480 - 18 * i, size, colour, text) for i, (size, colour, text) in enumerate(main)]
+        return self.opened(linkedin_pdf.make([page]))["data"]
+
+    def test_a_line_that_is_not_understood_takes_nothing_with_it(self):
+        data = self.profile(side=["12 High Street", "zoe@example.com", "01632 960123 ext 5",
+                                  "www.linkedin.com/in/zoe (LinkedIn)"])
+        self.assertEqual(data["contact"], {"email": "zoe@example.com", "links": [
+            {"label": "LinkedIn", "url": "https://www.linkedin.com/in/zoe"}]})
+
+    def test_an_email_over_two_lines_is_put_together(self):
+        for first, second in (("zoe.anne-", "marie@example.com"), ("zoe.anne-marie@exam", "ple.com")):
+            with self.subTest(first):
+                data = self.profile(side=[first, second])
+                self.assertEqual(data["contact"]["email"], first + second)
+
+    def test_a_line_on_its_own_is_not_glued_to_the_next(self):
+        data = self.profile(side=["12 High Street", "Exampleton", "zoe@example.com", "Sampletown",
+                                  "www.linkedin.com/in/zoe (LinkedIn)", "example.com/notes",
+                                  "www.example.com/@zoe (Blog)"])
+        self.assertEqual(data["contact"], {"email": "zoe@example.com", "links": [
+            {"label": "LinkedIn", "url": "https://www.linkedin.com/in/zoe"},
+            {"label": "Blog", "url": "https://www.example.com/@zoe"}]})
+
+    def test_an_email_that_wraps_before_its_ending_is_whole(self):
+        data = self.profile(side=["zoe@example.co", ".uk", "www.linkedin.com/in/zoe (LinkedIn)"])
+        self.assertEqual(data["contact"]["email"], "zoe@example.co.uk")
+        self.assertEqual(data["contact"]["links"][0]["url"], "https://www.linkedin.com/in/zoe")
+
+    def test_two_roles_far_apart_stay_two(self):
+        data = self.profile(main=[(12, "0 g", "Example Bakery"), (11.5, "0 g", "Clerk"), (10.5, "0 g", " "),
+                                  (10.5, "0 g", " "), (11.5, "0 g", "Manager")])
+        self.assertEqual([job["role"] for job in data["experience"]], ["Clerk", "Manager"])
+
+    def test_a_job_without_the_optional_lines_and_a_location_over_two(self):
+        data = self.profile(main=[(12, "0 g", "Example"), (12, "0 g", "Bakery"), (11.5, "0 g", "Clerk"),
+                                  (10.5, "0 g", "2018 - 2020"), (10.5, "0.69 g", "Exampleton, United"),
+                                  (10.5, "0.69 g", "Kingdom"), (10.5, "0 g", "Filed the post.")])
+        self.assertEqual(data["experience"], [{"company": "Example Bakery", "role": "Clerk", "start": "2018",
+                                               "end": "2020", "location": "Exampleton, United Kingdom",
+                                               "bullets": [{"text": "Filed the post."}]}])
+        self.assertNotIn("contact", data)
+        self.assertNotIn("summary", data)
+
+    def test_a_colour_set_aside_does_not_stay(self):
+        data = self.profile(main=[(12, "0 g", "Example Bakery"), (11.5, "0 g", "Clerk"),
+                                  (10.5, "0 g q 0.69 g Q", "Filed the post.")])
+        self.assertNotIn("location", data["experience"][0])
+
+    def test_far_more_text_than_a_profile_is_refused(self):
+        page = linkedin_pdf.PROFILE[0] + [(224, 300 - 20 * (i % 2), 12, "0 g", "word") for i in range(3001)]
+        self.assertIn("does not look like", self.opened(linkedin_pdf.make([page]))["error"])
+
+    def test_what_cannot_be_placed_is_left_out(self):
+        pages = [list(linkedin_pdf.PROFILE[0]), linkedin_pdf.PROFILE[1]]
+        pages[0] += [(22, 200, 13, "1 g", "Honors-Awards"), (22, 180, 10.5, "1 g", "Tidiest desk"),
+                     (22, 700, 10.5, "1 g", "not an address")]
+        data = self.opened(linkedin_pdf.make(pages))["data"]
+        self.assertNotIn("Tidiest", json.dumps(data))
+        self.assertNotIn("not an address", json.dumps(data))
 
 
 if __name__ == "__main__":
