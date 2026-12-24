@@ -757,12 +757,17 @@ async function startPython() {
     bridge = python.pyimport("bridge");
     for (const button of document.querySelectorAll(".needs-python")) button.disabled = false;
     changed();
+    $("#loading").hidden = true;
     $("#status").textContent = "Ready.";
     document.body.dataset.ready = "true";
   } catch (error) {
     console.error(error);
-    $("#status").replaceChildren("The part that opens and downloads files could not load. Check your connection and reload the page.",
-      kept(" What you have typed is kept."));
+    $("#loading").classList.add("failed");
+    // Said by the first buttons it stops, and again by the downloads.
+    for (const place of [$("#loading"), $("#status")]) {
+      place.replaceChildren("The part that opens and downloads files could not load. Check your connection and reload the page.",
+        kept(" What you have typed is kept."));
+    }
   }
 }
 
@@ -775,4 +780,5 @@ render();
 fitPreview();
 setDraftFails(!store(PROBE_KEY, "1"));
 store(PROBE_KEY, null);
+$("#loading").hidden = false;
 startPython();

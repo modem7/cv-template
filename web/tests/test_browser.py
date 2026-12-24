@@ -669,6 +669,36 @@ class Page(unittest.TestCase):
                 expect(self.page.locator(f"#dl-{fmt}")).to_be_enabled()
         self.assertEqual(self.downloads, [])
 
+    def test_loading_is_announced_above_the_buttons_until_ready(self):
+        held = []
+        self.page.route("**/pyodide/pyodide.js", held.append)
+        self.page.goto(self.base, wait_until="commit")
+        banner = self.page.locator("#loading")
+        expect(banner).to_be_visible()
+        expect(banner).to_contain_text("Getting ready")
+        expect(self.page.locator("#example")).to_be_disabled()
+        self.assertLess(banner.bounding_box()["y"], self.page.locator("#open-buttons").bounding_box()["y"])
+        for _ in range(200):
+            if held:
+                break
+            self.page.wait_for_timeout(50)
+        self.assertTrue(held, "the page asks for Pyodide")
+        held[0].continue_()
+        self.ready()
+        expect(banner).to_be_hidden()
+        expect(self.page.locator("#example")).to_be_enabled()
+
+    def test_a_failed_load_is_said_above_the_buttons(self):
+        self.page.route("**/pyodide/pyodide.js", lambda route: route.fulfill(status=404, body=""))
+        self.page.goto(self.base)
+        banner = self.page.locator("#loading")
+        expect(banner).to_contain_text("could not load. Check your connection")
+        expect(banner).to_be_visible()
+        expect(banner.locator(".spinner")).to_have_count(0)
+        expect(self.page.locator("#status")).to_contain_text("could not load")
+        expect(self.page.locator("#example")).to_be_disabled()
+        self.problems.clear()  # the browser reports the failed request itself
+
     def test_an_example_that_cannot_be_fetched_is_not_called_damaged(self):
         self.open()
         self.fill("name", "Typed Name")

@@ -38,6 +38,21 @@ h2 { font-size: 1.2rem; margin: 0 0 0.75rem; }
 .note { border-left: 4px solid var(--accent); padding: 0.5rem 0.75rem; background: var(--card); }
 .warning { border-left-color: var(--error); position: sticky; top: 0; z-index: 1; }
 .no-draft .kept { display: none; }
+.loading { border: 2px solid var(--accent); border-left-width: 8px; border-radius: 6px; font-weight: bold; }
+.loading.failed { border-color: var(--error); }
+.spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.6em;
+  vertical-align: -0.15em;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 section, details {
   background: var(--card);
   border-radius: 8px;
