@@ -20,6 +20,7 @@ contact:
     - { label: GitHub, url: "https://github.com/jack-turner-example" }
 
 # Optional line under the contact block, e.g. a licence or clearance. Leave empty to hide.
+# A level such as SC or DV gets the word "Cleared" after it.
 clearance: ""
 
 summary: >-

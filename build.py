@@ -104,6 +104,15 @@ def bare(url):
     return re.sub(r"^(https?://)?(www\.)?", "", url).rstrip("/")
 
 
+# A bare level is shown with the word after it: "DV" as "DV Cleared". Other text stays as typed.
+CLEARANCE_LEVELS = {"bpss", "ctc", "sc", "esc", "dv", "edv", "nsv"}
+
+
+def clearance(cv):
+    text = str(cv.get("clearance") or "")
+    return f"{text.strip()} Cleared" if text.strip().lower() in CLEARANCE_LEVELS else text
+
+
 def contact_items(cv):
     """(text, url or None) pairs for the contact line."""
     c = cv["contact"]
@@ -244,7 +253,7 @@ def build_docx(cv, path):
             p.add_run("  |  ")
         link(p, text, url) if url else p.add_run(text)
     if cv.get("clearance"):
-        doc.add_paragraph(cv["clearance"], style="Contact").runs[0].bold = True
+        doc.add_paragraph(clearance(cv), style="Contact").runs[0].bold = True
 
     doc.add_heading(sect[0], level=1)
     doc.add_paragraph(cv["summary"])
@@ -340,7 +349,7 @@ def build_html(cv):
     sep = '<span class="sep">|</span>'
     out.append('<div class="contact">' + sep.join(f'<span class="item">{a(t, u) if u else e(t)}</span>' for t, u in contact_items(cv)) + "</div>")
     if cv.get("clearance"):
-        out.append(f'<div class="contact"><strong>{e(cv["clearance"])}</strong></div>')
+        out.append(f'<div class="contact"><strong>{e(clearance(cv))}</strong></div>')
     out.append(f"<h2>{e(sect[0])}</h2><p>{e(cv['summary'])}</p>")
     out.append(f"<h2>{e(sect[1])}</h2>")
     out += [f"<p><strong>{e(g['group'])}:</strong> {e(', '.join(g['items']))}</p>" for g in cv["skills"]]
@@ -402,7 +411,7 @@ def build_md(cv):
         L += [f"**{headline(cv)}**", ""]
     L += [" | ".join(f"[{t}]({u})" if u else t for t, u in contact_items(cv)), ""]
     if cv.get("clearance"):
-        L += [f"**{cv['clearance']}**", ""]
+        L += [f"**{clearance(cv)}**", ""]
     L += [f"## {sect[0]}", "", cv["summary"], "", f"## {sect[1]}", ""]
     L += [f"- **{g['group']}:** {', '.join(g['items'])}" for g in cv["skills"]]
     L += ["", f"## {sect[2]}", ""]
@@ -433,7 +442,7 @@ def build_txt(cv):
         L.append(headline(cv))
     L.append(" | ".join(u.removeprefix("mailto:") if u else t for t, u in contact_items(cv)))
     if cv.get("clearance"):
-        L.append(cv["clearance"])
+        L.append(clearance(cv))
     L += head(sect[0]) + [cv["summary"]] + head(sect[1])
     L += [f"{g['group']}: {', '.join(g['items'])}" for g in cv["skills"]]
     L += head(sect[2])

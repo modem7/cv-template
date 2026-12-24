@@ -82,6 +82,7 @@ EXPECTED = {
                   {"label": "Portfolio", "url": "https://example.com/zoe"}],
     },
     "summary": "I keep a small office running and the books in order. I like tidy records.",
+    "skills": [{"group": "Top skills", "items": ["Bookkeeping", "Filing"]}],
     "experience": [
         {"role": "Office Administrator", "company": "Example Bakery", "location": "Exampleton",
          "start": "March 2022", "end": "Present",

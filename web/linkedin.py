@@ -232,11 +232,13 @@ def parse(lines):
     for line in main.get("Summary", []):
         summary = _join(summary, line.text)
 
+    skills = _wrapped(side.get("Top Skills", []), 15)
     return {
         "name": name,
         "title": " ".join(x.text for x in header if not x.grey),
         "contact": contact,
         "summary": summary,
+        **({"skills": [{"group": "Top skills", "items": skills}]} if skills else {}),
         "experience": _jobs(main.get("Experience", [])),
         "education": _education(main.get("Education", [])) + _wrapped(side.get("Certifications", []), 15),
         "languages": ", ".join(_wrapped(side.get("Languages", []), 15)),

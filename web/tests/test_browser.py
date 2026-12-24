@@ -13,6 +13,7 @@ import argparse
 import functools
 import io
 import json
+import re
 import sys
 import tempfile
 import threading
@@ -462,10 +463,62 @@ class Page(unittest.TestCase):
         short = self.field("experience.0.bullets").input_value()
         self.fill("experience.0.bullets", "\n".join(f"Point {i} of a long list." for i in range(120)))
         expect(warning).to_be_visible()
-        expect(warning).to_have_text("This CV looks longer than two pages.")
+        expect(warning).to_have_text(re.compile(r"^This CV looks longer than two pages: cut about \d+ lines\.$"))
+        expect(self.preview().locator(".page-gap").first).to_have_text("Page 2")
+        expect(self.preview().locator(".page-over")).to_have_count(1)
+        # No bullet lies across the space between two pages.
+        self.assertEqual(self.page.evaluate("""() => {
+            const doc = document.querySelector("#preview-frame").contentDocument;
+            const boxes = (s) => [...doc.querySelectorAll(s)].map((n) => n.getBoundingClientRect());
+            return boxes("li").filter((li) => boxes(".page-gap")
+                .some((gap) => li.top < gap.bottom && li.bottom > gap.top)).length;
+        }"""), 0)
         self.assertIn(b"Point 119", self.download("md", "Emily_Parker_CV"), "a warning never blocks")
         self.fill("experience.0.bullets", short)
         expect(warning).to_be_hidden()
+        expect(self.preview().locator(".page-over")).to_have_count(0)
+
+    def test_jobs_without_bullets_are_not_moved_as_one_block(self):
+        self.open()
+        self.page.click("#example")
+        expect(self.preview().locator("h1")).to_have_text("Emily Parker")
+        for _ in range(20):
+            self.add("experience")
+        for i in range(2, 22):
+            self.fill(f"experience.{i}.company", f"Company {i}")
+            self.fill(f"experience.{i}.role", "Clerk")
+        expect(self.preview().locator(".role", has_text="Clerk")).to_have_count(20)
+        self.page.wait_for_timeout(1000)
+        # Each job starts just under the one before it, or at the top of the next page.
+        self.assertLess(self.page.evaluate("""() => {
+            const doc = document.querySelector("#preview-frame").contentDocument;
+            return Math.max(...[...doc.querySelectorAll(".page-space")].map((n) => n.offsetHeight), 0);
+        }"""), 250)
+
+    def test_an_empty_list_turns_its_boxes_red_until_typed_in(self):
+        self.open()
+        self.page.click("#save")
+        section = self.page.locator("#s-skills")
+        expect(section).to_have_attribute("data-missing", "")
+        expect(self.field("skills.0.group")).to_have_attribute("aria-invalid", "true")
+        expect(self.field("skills.0.items")).to_have_attribute("aria-invalid", "true")
+        self.add("links")
+        expect(section).to_have_attribute("data-missing", "")
+        expect(self.field("name")).to_have_attribute("aria-invalid", "true")
+        expect(self.field("contact.links.0.url")).not_to_have_attribute("aria-invalid", "true")
+        self.fill("skills.0.group", "Office")
+        expect(section).not_to_have_attribute("data-missing", "")
+        expect(self.field("skills.0.group")).not_to_have_attribute("aria-invalid", "true")
+
+    def test_a_linkedin_import_turns_what_is_missing_red(self):
+        self.open()
+        pages = [[piece for piece in page if piece[4] not in ("Top Skills", "Bookkeeping", "Filing")]
+                 for page in linkedin_pdf.PROFILE]
+        self.open_pdf(linkedin_pdf.make(pages))
+        expect(self.field("name")).to_have_value("Zoe Example")
+        expect(self.field("skills.0.items")).to_have_attribute("aria-invalid", "true")
+        expect(self.field("name")).not_to_have_attribute("aria-invalid", "true")
+        expect(self.page.locator("#errors")).to_be_hidden()
 
     def test_no_script_runs_in_the_preview(self):
         self.open()
@@ -800,7 +853,9 @@ class Page(unittest.TestCase):
         expect(self.field("experience.2.company")).to_have_value("Sample Ltd")
         expect(self.field("education")).to_have_value("\n".join(want["education"]))
         expect(self.field("section_titles.projects")).to_have_value("Projects")
-        expect(self.page.locator("#open-message")).to_contain_text("add your skills")
+        expect(self.page.locator("#open-message")).to_contain_text("add the others")
+        expect(self.field("skills.0.group")).to_have_value("Top skills")
+        expect(self.field("skills.0.items")).to_have_value("Bookkeeping\nFiling")
         self.assertEqual(self.dialogs, [], "nothing to lose")
         self.fill("skills.0.group", "Office")
         self.fill("skills.0.items", "Filing")

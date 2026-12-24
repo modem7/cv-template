@@ -62,6 +62,17 @@ def docx_text(data):
         return z.read("word/document.xml").decode("utf-8")
 
 
+class Clearance(unittest.TestCase):
+    def test_a_bare_level_is_shown_as_cleared(self):
+        for typed, shown in (("CTC", "CTC Cleared"), (" dv ", "dv Cleared"), ("eDV", "eDV Cleared"),
+                             ("DV Cleared", "DV Cleared"), ("Basic DBS check", "Basic DBS check")):
+            data = json.dumps({**complete(), "clearance": typed})
+            for fmt in ("md", "txt", "html"):
+                out = base64.b64decode(bridge.make(data, fmt)).decode()
+                self.assertIn(shown, out, (typed, fmt))
+                self.assertNotIn(f"{shown} Cleared", out, (typed, fmt))
+
+
 class Validate(unittest.TestCase):
     def test_complete_example_has_no_errors(self):
         self.assertEqual(errors(example()), [])

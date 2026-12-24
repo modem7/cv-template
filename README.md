@@ -22,9 +22,9 @@ Every name, employer and number in this repository is fictional.
 | Feature | Detail |
 | --- | --- |
 | Downloads | PDF, Word, plain text and Markdown, built by the same `build.py` as this repository |
-| Preview | Shows your CV as you type, and warns when it looks longer than two pages |
+| Preview | Shows your CV as you type, split into pages. Anything past page two is tinted red, with about how many lines to cut. Page breaks are an estimate |
 | Example | "Try an example" fills the form with a made-up CV |
-| LinkedIn | "Use a LinkedIn PDF" fills the form from your profile's "Save to PDF" file (LinkedIn set to English). Check what it filled and add your skills, which are not read |
+| LinkedIn | "Use a LinkedIn PDF" fills the form from your profile's "Save to PDF" file (LinkedIn set to English). Check what it filled. Only your "Top Skills" are in that file, so add the others |
 | Saved files | "Save my details" gives you a file such as `Jane_Doe_CV.yaml`. Open it later to carry on, or rename it to `cv.yaml` for the template below |
 | Private | Your details stay in your browser and are not uploaded. The page saves a draft on your computer, and "Clear everything" removes it |
 | PDF | Choose "Save as PDF" in the print window and turn off "Headers and footers" |
@@ -33,6 +33,17 @@ Every name, employer and number in this repository is fictional.
 ![The form with the example filled in, and the preview beside it](docs/images/web-form.png)
 
 The form covers a single CV. For tailored variants, cover letters and application tracking, use the template below.
+
+### Start in the browser, carry on in your own repository
+
+The form is also the quickest way to write your `cv.yaml` for this template.
+
+1. Fill in the form, or start it from your LinkedIn PDF, and click **Save my details**.
+2. Click [Use this template](https://github.com/modem7/cv-template/generate) and choose **Private**.
+3. Rename the saved file to `cv.yaml` and upload it to your new repository, replacing the example (**Add file**, then **Upload files**).
+4. Open the run under the **Actions** tab and download `cv`. The build fails if your CV runs over two pages or leaves a line or heading stranded at a page break, and the run log says which.
+
+From then on, edit `cv.yaml` in your repository. The form can still open it with "Open a saved file".
 
 ## Why
 

@@ -2,6 +2,8 @@
 
 A CV as code. `cv.yaml` is the single source of truth; everything in `out/` is generated.
 
+A `cv.yaml` saved by the web form at cv.modem7.com ("Save my details") can replace the one here as it is.
+
 ## Commands
 
 ```bash

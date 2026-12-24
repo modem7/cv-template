@@ -260,7 +260,7 @@ function render() {
       field("languages", "Languages you speak", { hint: "For example English (native), French (conversational)." })),
     el("details", { id: "s-section_titles", open: moreOpen },
       el("summary", {}, "More options"),
-      field("clearance", "Security clearance", { hint: "Shown in bold under your contact details. Leave it empty if you have none." }),
+      field("clearance", "Security clearance", { hint: "Shown in bold under your contact details. After a level such as SC or DV, \"Cleared\" is added for you. Leave it empty if you have none." }),
       el("fieldset", {},
         el("legend", {}, "Section headings"),
         el("p", { className: "hint" }, "Leave a box empty to keep the usual heading."),
@@ -379,6 +379,11 @@ form.addEventListener("input", (event) => {
   }
   parent[key] = value;
   unmark(event.target);
+  const section = event.target.closest("[data-missing]");
+  if (section) {
+    section.removeAttribute("data-missing");
+    unmark(section);
+  }
   saveDraft();
 });
 
@@ -408,9 +413,17 @@ form.addEventListener("click", (event) => {
   else if (action === "remove") items.splice(index, 1);
   else [items[index], items[other]] = [items[other], items[index]];
 
+  // The red marks outlast the form being redrawn, apart from on a card that was only just added.
+  const marked = form.querySelector("[data-missing], [aria-invalid]");
   clearErrors();
   render();
   saveDraft();
+  if (marked) {
+    const added = add ? `${LISTS[name].path}.${items.length - 1}.` : null;
+    for (const { path } of JSON.parse(bridge.validate(cvData()))) {
+      if (!added || !path.startsWith(added)) markMissing(path);
+    }
+  }
   if (add) form.querySelector(`[data-field^="${LISTS[name].path}.${items.length - 1}."]`).focus();
   else if (action === "remove") form.querySelector(`[data-add="${name}"]`).focus();
   else focusButton(name, other, action);
@@ -436,6 +449,24 @@ function clearErrors() {
   $("#errors").hidden = true;
   $("#errors").replaceChildren();
   for (const node of form.querySelectorAll("[aria-describedby], [aria-invalid]")) unmark(node);
+  for (const node of form.querySelectorAll("[data-missing]")) node.removeAttribute("data-missing");
+}
+
+// Turns red what an error is about, and returns where to take the reader for it. An error about a
+// whole list, such as no skills at all, marks its section and the required boxes of its first card.
+function markMissing(path) {
+  const input = document.getElementById(idFor("f", path));
+  if (input) {
+    input.setAttribute("aria-invalid", "true");
+    return input;
+  }
+  const section = document.getElementById(idFor("s", path));
+  if (!section) return form;
+  section.setAttribute("data-missing", "");
+  for (const node of section.querySelectorAll(`[data-field^="${path}.0."][aria-required="true"]`)) {
+    node.setAttribute("aria-invalid", "true");
+  }
+  return section;
 }
 
 // "Job 2: " for a problem in the second job, so that repeated messages can be told apart.
@@ -446,11 +477,12 @@ function where(path) {
 
 function showErrors(errors, doing) {
   const links = errors.map(({ path, message }, i) => {
-    const input = document.getElementById(idFor("f", path));
-    input?.setAttribute("aria-invalid", "true");
-    const target = input || document.getElementById(idFor("s", path)) || form;
+    const target = markMissing(path);
     const link = el("a", { href: `#${target.id}`, id: `error-${i}` }, where(path) + message);
     if (target !== form) describe(target, link.id);
+    if (target.hasAttribute("data-missing")) {
+      for (const node of target.querySelectorAll("[aria-invalid]")) describe(node, link.id);
+    }
     link.addEventListener("click", (event) => {
       event.preventDefault();
       const folded = target.closest("details");
@@ -470,15 +502,95 @@ function showErrors(errors, doing) {
 
 // The paper on screen: build.py's @page margins only take effect in print, so they are padding here.
 const MARGIN_Y_IN = 0.62;
-const PAPER_CSS = `html { background: #fff; } body { width: 210mm; padding: ${MARGIN_Y_IN}in 0.7in; }`;
+const PAGE_GAP = 24; // px between two pages in the preview
+const PAPER_CSS = `html { background: #fff; } body { width: 210mm; padding: ${MARGIN_Y_IN}in 0.7in; }
+.page-gap, .page-cut, .page-over { position: absolute; left: 0; width: 210mm; pointer-events: none; }
+.page-gap { height: ${PAGE_GAP}px; background: #6b7078; color: #fff; text-align: center;
+  font: bold 14px/${PAGE_GAP}px system-ui, sans-serif; }
+.page-cut { border-top: 2px dashed #6b7078; }
+.page-over { background: rgba(200, 16, 46, 0.14); }`;
 const PX_PER_MM = 96 / 25.4;
-const PAGE = { width: 210 * PX_PER_MM, height: 297 * PX_PER_MM, margins: 2 * MARGIN_Y_IN * 96 };
+const PAGE = { width: 210 * PX_PER_MM, height: 297 * PX_PER_MM, margin: MARGIN_Y_IN * 96 };
+const LINE_PX = 10.5 * 1.2 * 96 / 72; // one line of body text, as build.py sets it
+let linesOver = 0; // how much of the CV is past page two
 const PREVIEW_DELAY_MS = 300; // after the last keystroke
 
 const previewFrame = $("#preview-frame");
 let previewTimer = 0;
 
-// Scales the paper to the width there is, and judges its length. An estimate: page breaks are not laid out.
+// Lays the CV out in pages, much as printing does: a bullet or a job's heading is not split, a
+// paragraph is split between its lines, and a heading stays with what follows it. An estimate, as the printing browser has the last word.
+function paginate() {
+  const page = previewFrame.contentDocument;
+  const body = page.body;
+  for (const node of body.querySelectorAll(".page-space, .page-gap, .page-cut, .page-over")) node.remove();
+  body.style.minHeight = "";
+  linesOver = 0;
+  const units = [...body.children].flatMap((node) =>
+    (node.tagName === "UL" && node.children.length ? [...node.children] : [node])); // a job may have no bullets
+  const content = PAGE.height - 2 * PAGE.margin;
+  const add = (parent, before, className, top, height, text = "") => {
+    const node = page.createElement("div");
+    node.className = className;
+    node.setAttribute("aria-hidden", "true");
+    node.textContent = text;
+    if (top !== null) node.style.top = `${top}px`;
+    if (height !== null) node.style.height = `${height}px`;
+    parent.insertBefore(node, before);
+  };
+
+  let number = 1;
+  let end = PAGE.margin + content; // where the text of this page must stop
+  let overFrom = null; // the top of page three
+  let lastBottom = 0;
+  for (let i = 0; i < units.length;) {
+    const group = [units[i++]];
+    while (i < units.length && group.at(-1).matches("h2, .role, .meta")) group.push(units[i++]);
+    const first = group[0];
+    const top = first.getBoundingClientRect().top;
+    let bottom = group.at(-1).getBoundingClientRect().bottom;
+    // Where a paragraph can be split, leaving two lines or more on each side.
+    const last = group.at(-1);
+    let cut = null;
+    if (bottom > end && last.matches("p:not([class])")) {
+      const start = last.getBoundingClientRect().top;
+      const line = parseFloat(page.defaultView.getComputedStyle(last).lineHeight) || LINE_PX;
+      const fit = Math.min(Math.floor((end - start) / line), Math.round((bottom - start) / line) - 2);
+      if (fit >= 2) cut = start + fit * line;
+    }
+    if (cut !== null) {
+      number += 1;
+      add(body, null, "page-cut", cut, null);
+      if (number === 3) overFrom = cut;
+      end = cut + content;
+    } else if (bottom > end && bottom - top <= content) {
+      number += 1;
+      const gap = end + PAGE.margin;
+      const next = gap + PAGE_GAP + PAGE.margin;
+      add(first.parentNode, first, "page-space", null, next - top);
+      add(body, null, "page-gap", gap, null, `Page ${number}`);
+      if (number === 3) overFrom = gap + PAGE_GAP;
+      end = next + content;
+      bottom = group.at(-1).getBoundingClientRect().bottom;
+    }
+    while (bottom > end) { // taller than a page, so it is split
+      number += 1;
+      add(body, null, "page-cut", end, null);
+      if (number === 3) overFrom = end;
+      end += content;
+    }
+    lastBottom = bottom;
+  }
+
+  const height = end + PAGE.margin;
+  body.style.minHeight = `${height}px`;
+  if (overFrom === null) return;
+  add(body, null, "page-over", overFrom, height - overFrom);
+  const lastPageUsed = lastBottom - (end - content);
+  linesOver = Math.max(1, Math.ceil(((number - 3) * content + lastPageUsed) / LINE_PX));
+}
+
+// Scales the paper to the width there is, and says how much is past two pages.
 function fitPreview() {
   const sheet = $("#sheet");
   const body = previewFrame.contentDocument.querySelector("#paper") && previewFrame.contentDocument.body;
@@ -489,11 +601,10 @@ function fitPreview() {
   previewFrame.style.transform = `scale(${scale})`;
   sheet.style.height = `${height * scale}px`;
 
-  const long = laidOut - PAGE.margins > 2 * (PAGE.height - PAGE.margins);
   const warning = $("#long-warning");
-  const text = long ? "This CV looks longer than two pages." : "";
+  const text = linesOver ? `This CV looks longer than two pages: cut about ${linesOver} ${linesOver === 1 ? "line" : "lines"}.` : "";
   if (warning.textContent !== text) warning.textContent = text; // unchanged text is not announced again
-  warning.hidden = !long;
+  warning.hidden = !linesOver;
 }
 
 async function settlePreview() {
@@ -503,6 +614,7 @@ async function settlePreview() {
   for (const link of page.querySelectorAll("a[href]")) link.removeAttribute("href");
   void page.body.offsetHeight; // lay the page out, so that the fonts it needs start loading
   await page.fonts.ready;
+  paginate();
   fitPreview();
 }
 
@@ -700,6 +812,7 @@ async function openSaved(read, done, failed, parse = parseYaml) {
     replaceForm(next);
     saveDraft();
     message.textContent = done;
+    return true;
   } catch (error) {
     console.warn(error); // not a fault in the page: a file that is not UTF-8 text, or no connection
     message.textContent = failed;
@@ -726,13 +839,15 @@ $("#file").addEventListener("change", (event) => {
 
 $("#linkedin").addEventListener("click", () => $("#linkedin-file").click());
 
-$("#linkedin-file").addEventListener("change", (event) => {
+$("#linkedin-file").addEventListener("change", async (event) => {
   const file = event.target.files[0];
   event.target.value = "";
   if (!file) return;
-  openSaved(async () => new Uint8Array(await file.slice(0, PDF_LIMIT + 1).arrayBuffer()),
-    "Your LinkedIn profile is in the form. Check every field and add your skills: they are not read from the PDF.",
+  const filled = await openSaved(async () => new Uint8Array(await file.slice(0, PDF_LIMIT + 1).arrayBuffer()),
+    "Your LinkedIn profile is in the form. Check every field. The PDF holds only your top skills, " +
+    "so add the others. Any box in red still needs filling in.",
     UNREADABLE_PDF, parseLinkedIn);
+  if (filled) for (const { path } of JSON.parse(bridge.validate(cvData()))) markMissing(path);
 });
 
 // ---------- theme ----------
