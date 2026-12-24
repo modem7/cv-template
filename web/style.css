@@ -1,25 +1,31 @@
+/* Carbon and red. --line is darker or lighter than the usual border colour, so
+   that the edges of inputs and buttons stay visible. */
 :root {
   color-scheme: dark;
-  --bg: #14171c;
-  --card: #1d2229;
-  --field: #111418;
-  --text: #e8eaed;
-  --muted: #a9b0ba;
-  --line: #6f7a88;
-  --accent: #8fb4ff;
-  --on-accent: #10131a;
+  --bg: #2a2e33;
+  --card: #343940;
+  --field: #3e444c;
+  --text: #e4e7eb;
+  --muted: #bcc2ca;
+  --line: #949ca7;
+  --accent: #c8102e;
+  --on-accent: #fff;
+  --focus: #ff9296;
+  --caution: #f7a66a;
   --error: #ff9c94;
+  --header: #9b0f22;
+  --header-line: #17181b;
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f4f5f7;
+  --bg: #eef0f2;
   --card: #fff;
   --field: #fff;
-  --text: #1a1d21;
-  --muted: #4f5762;
-  --line: #858d98;
-  --accent: #1f3864;
-  --on-accent: #fff;
+  --text: #24272c;
+  --muted: #555b63;
+  --line: #7f8792;
+  --focus: #a80c23;
+  --caution: #944109;
   --error: #a4160c;
 }
 * { box-sizing: border-box; }
@@ -33,12 +39,23 @@ body {
 }
 header, main { max-width: 46rem; margin: 0 auto; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+/* A band and its bottom line across the whole window, over the body's padding.
+   The border image paints outside the header without making the page scroll. */
+header {
+  margin-top: -1rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 0 calc(0.75rem + 3px);
+  color: #fff;
+  border-image: linear-gradient(to top, var(--header-line) 3px, var(--header) 3px) fill 0 // 0 100vw;
+}
+header button { color: #fff; background: rgba(0, 0, 0, 0.28); border-color: rgba(255, 255, 255, 0.55); }
+header :focus-visible { outline-color: #fff; }
 h1 { font-size: 1.6rem; margin: 0; }
 h2 { font-size: 1.2rem; margin: 0 0 0.75rem; }
 .note { border-left: 4px solid var(--accent); padding: 0.5rem 0.75rem; background: var(--card); }
-.warning { border-left-color: var(--error); position: sticky; top: 0; z-index: 1; }
+.warning { border-left-color: var(--caution); position: sticky; top: 0; z-index: 1; }
 .no-draft .kept { display: none; }
-.loading { border: 2px solid var(--accent); border-left-width: 8px; border-radius: 6px; font-weight: bold; }
+.loading { border: 2px solid var(--focus); border-left-width: 8px; border-radius: 6px; font-weight: bold; }
 .loading.failed { border-color: var(--error); }
 .spinner {
   display: inline-block;
@@ -47,7 +64,7 @@ h2 { font-size: 1.2rem; margin: 0 0 0.75rem; }
   margin-right: 0.6em;
   vertical-align: -0.15em;
   border: 3px solid var(--line);
-  border-top-color: var(--accent);
+  border-top-color: var(--focus);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
 }
@@ -89,7 +106,7 @@ button {
 }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: bold; }
 button:disabled { opacity: 0.5; cursor: default; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.5rem; }
 #errors { border: 2px solid var(--error); border-radius: 6px; padding: 0 0.75rem; margin: 0 0 1rem; }
 #errors a { color: var(--error); }
@@ -98,7 +115,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 #preview .pane { background: var(--card); border-radius: 8px; padding: 1rem; }
 #sheet { position: relative; overflow: hidden; max-width: 210mm; margin: 0 auto; background: #fff; }
 #preview-frame { position: absolute; top: 0; left: 0; width: 210mm; border: 0; transform-origin: 0 0; color-scheme: light; }
-#long-warning { border-left-color: var(--error); }
+#long-warning { border-left-color: var(--caution); }
 /* The preview beside the form, staying in view as the form scrolls. */
 @media (min-width: 70rem) {
   header, main { max-width: 98rem; }
