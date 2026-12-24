@@ -44,8 +44,15 @@ jobs:
           PLAYWRIGHT_VERSION: ${{ steps.playwright.outputs.version }}
         run: uvx "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium
 
+      # The web form's downloads, each checked against its pinned SHA-256 whether cached or not.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/web-assets
+          key: web-assets-${{ hashFiles('web/assets.json') }}
+          restore-keys: web-assets-
+
       - name: Assemble the site
-        run: python3 web/assemble.py --out _site
+        run: python3 web/assemble.py --out _site --cache "$RUNNER_TEMP/web-assets"
 
       - name: Test the site in a browser
         run: uv run --script web/tests/test_browser.py --site _site
