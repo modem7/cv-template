@@ -1,10 +1,12 @@
 """Tests for assemble.py. No network: assets are file:// URLs."""
 
 import hashlib
+import io
 import json
 import sys
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -37,6 +39,21 @@ class FetchTest(unittest.TestCase):
             assemble.fetch(self.asset("file.bin", b"something else"), self.out, cache)
         self.assertFalse((self.out / "file.bin").exists())
         self.assertEqual(list(cache.glob("*")), [])
+
+    def test_a_busy_site_is_tried_again(self):
+        busy = urllib.error.HTTPError("u", 429, "Too Many Requests", {"Retry-After": "30"}, None)
+        replies = [busy, io.BytesIO(DATA)]
+        with mock.patch("urllib.request.urlopen", side_effect=replies), mock.patch("time.sleep") as sleep:
+            assemble.fetch(self.asset("file.bin"), self.out)
+        sleep.assert_called_once_with(30)
+        self.assertEqual((self.out / "file.bin").read_bytes(), DATA)
+
+    def test_a_missing_file_is_not_tried_again(self):
+        missing = urllib.error.HTTPError("u", 404, "Not Found", {}, None)
+        with mock.patch("urllib.request.urlopen", side_effect=missing), mock.patch("time.sleep") as sleep:
+            with self.assertRaises(urllib.error.HTTPError):
+                assemble.fetch(self.asset("file.bin"), self.out)
+        sleep.assert_not_called()
 
     def test_dest_outside_the_out_folder_is_refused(self):
         for dest in ["../escaped.bin", "sub/../../escaped.bin", str(self.tmp / "escaped.bin"), "."]:

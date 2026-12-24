@@ -17,6 +17,8 @@ import hashlib
 import json
 import re
 import shutil
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -26,9 +28,22 @@ PYPI = "https://pypi.org/pypi"
 PYODIDE_DIR = re.compile(r"/pyodide/v[^/]+/full/")
 
 
+RETRY_WAITS = (5, 20, 60)  # seconds; a download site that is busy usually answers again
+
+
 def _read(url):
-    with urllib.request.urlopen(url, timeout=120) as response:
-        return response.read()
+    for wait in (*RETRY_WAITS, None):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            if wait is None or not (error.code == 429 or error.code >= 500):
+                raise
+            asked = error.headers.get("Retry-After", "") if error.headers else ""
+            if asked.isdigit():
+                wait = min(max(int(asked), wait), 120)
+            print(f"HTTP {error.code} from {url}, trying again in {wait} seconds", flush=True)
+            time.sleep(wait)
 
 
 def _matches(data, sha256):

@@ -602,8 +602,12 @@ function fitPreview() {
   sheet.style.height = `${height * scale}px`;
 
   const warning = $("#long-warning");
-  const text = linesOver ? `This CV looks longer than two pages: cut about ${linesOver} ${linesOver === 1 ? "line" : "lines"}.` : "";
-  if (warning.textContent !== text) warning.textContent = text; // unchanged text is not announced again
+  const title = linesOver ? `Too long: cut about ${linesOver} ${linesOver === 1 ? "line" : "lines"}` : "";
+  const why = linesOver ? "A CV should be two pages at most. The part shaded red is over." : "";
+  // Unchanged text is left alone, so that it is not announced again.
+  if ((warning.firstElementChild?.textContent ?? "") !== title) {
+    warning.replaceChildren(...(title ? [el("strong", {}, title), why] : []));
+  }
   warning.hidden = !linesOver;
 }
 

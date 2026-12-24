@@ -463,7 +463,8 @@ class Page(unittest.TestCase):
         short = self.field("experience.0.bullets").input_value()
         self.fill("experience.0.bullets", "\n".join(f"Point {i} of a long list." for i in range(120)))
         expect(warning).to_be_visible()
-        expect(warning).to_have_text(re.compile(r"^This CV looks longer than two pages: cut about \d+ lines\.$"))
+        expect(warning).to_have_text(re.compile(r"^Too long: cut about \d+ lines"))
+        expect(warning).to_contain_text("two pages at most")
         expect(self.preview().locator(".page-gap").first).to_have_text("Page 2")
         expect(self.preview().locator(".page-over")).to_have_count(1)
         # No bullet lies across the space between two pages.

@@ -117,7 +117,13 @@ button:disabled { opacity: 0.5; cursor: default; }
 #preview .pane { background: var(--card); border-radius: 8px; padding: 1rem; }
 #sheet { position: relative; overflow: hidden; max-width: 210mm; margin: 0 auto; background: #fff; }
 #preview-frame { position: absolute; top: 0; left: 0; width: 210mm; border: 0; transform-origin: 0 0; color-scheme: light; }
-#long-warning { border-left-color: var(--caution); }
+/* Too long is a problem to fix, so it is a red block that stays in view over the pages. */
+#long-warning {
+  position: sticky; top: 0; z-index: 1;
+  margin: 0 0 0.75rem; padding: 0.75rem 1rem; border-radius: 6px;
+  background: var(--accent); color: var(--on-accent); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+#long-warning strong { display: block; font-size: 1.2rem; }
 /* The preview beside the form, staying in view as the form scrolls. */
 @media (min-width: 70rem) {
   header, main { max-width: 98rem; }
