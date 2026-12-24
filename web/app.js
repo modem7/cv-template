@@ -4,6 +4,8 @@ const DRAFT_KEY = "cv-web-form:draft";
 const THEME_KEY = "cv-web-form:theme";
 const PROBE_KEY = "cv-web-form:probe";
 
+const BUILD_PROJECTS_HEADING = "Open Source & Homelab";
+
 // The keys of build.SECTION_KEYS, each with build.py's own heading, except for projects:
 // its "Open Source & Homelab" suits few people.
 const HEADINGS = [
@@ -39,7 +41,13 @@ const MIME = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   txt: "text/plain;charset=utf-8",
   md: "text/markdown;charset=utf-8",
+  yaml: "application/yaml;charset=utf-8",
 };
+
+const FILE_LIMIT = 1_000_000; // bytes, as in bridge.py, which gives the message
+const UNREADABLE = "This file could not be read. It may be damaged, or not a saved CV.";
+const NO_EXAMPLE = "The example could not load. Check your connection and try again.";
+const BAD_DEFAULT = "The default variant in this file cannot be used."; // as bridge.py words it
 
 const $ = (selector) => document.querySelector(selector);
 const form = $("#cv-form");
@@ -62,12 +70,14 @@ function blankState() {
   return state;
 }
 
-const hasText = (value) => (typeof value === "string" ? value.trim() !== "" : Object.values(value).some(hasText));
+// A saved file can hold empty values and numbers under keys the form does not know.
+const hasText = (value) => (typeof value === "string" ? value.trim() !== ""
+  : Object.values(value ?? {}).some(hasText));
 
 const isGroup = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 // Returns `value` in the shape, with anything missing left blank (an older release saved less).
-// Throws if something is there but of the wrong type.
+// Keys the shape does not have are kept, so that a saved file gets them back. Throws if something is there but of the wrong type.
 function conform(shape, value) {
   if (value === undefined) value = typeof shape === "string" ? "" : Array.isArray(shape) ? [] : {};
   if (typeof shape === "string") {
@@ -79,20 +89,24 @@ function conform(shape, value) {
     return value.map((item) => conform(shape[0], item));
   }
   if (!isGroup(value)) throw new TypeError("not a group");
-  return Object.fromEntries(Object.entries(shape).map(([k, v]) => [k, conform(v, value[k])]));
+  return { ...value, ...Object.fromEntries(Object.entries(shape).map(([k, v]) => [k, conform(v, value[k])])) };
+}
+
+// A draft or an opened file as the form holds it.
+function toState(saved) {
+  const state = conform(SHAPE, { ...blankState(), ...saved });
+  const titles = { ...blankState().section_titles, ...state.section_titles }; // for one saved without them
+  for (const [key] of HEADINGS) {
+    if (typeof titles[key] !== "string") delete titles[key];
+  }
+  state.section_titles = titles;
+  return state;
 }
 
 function loadDraft() {
   try {
     const saved = JSON.parse(localStorage.getItem(DRAFT_KEY));
-    if (!isGroup(saved)) return blankState();
-    const state = conform(SHAPE, { ...blankState(), ...saved });
-    state.section_titles = blankState().section_titles; // for a draft saved without them
-    for (const [key] of HEADINGS) {
-      const title = saved.section_titles?.[key];
-      if (typeof title === "string") state.section_titles[key] = title;
-    }
-    return state;
+    return isGroup(saved) ? toState(saved) : blankState();
   } catch {
     return blankState();
   }
@@ -115,7 +129,10 @@ function setDraftFails(fails) {
   $("#no-draft").hidden = !fails;
 }
 
-const saveDraft = () => setDraftFails(!store(DRAFT_KEY, JSON.stringify(state)));
+function saveDraft() {
+  setDraftFails(!store(DRAFT_KEY, JSON.stringify(state)));
+  changed();
+}
 const kept = (text) => el("span", { className: "kept" }, text);
 const at = (path) => path.split(".").reduce((node, key) => node[key], state);
 
@@ -232,7 +249,7 @@ function render() {
     section("skills", "Skills", ...cards("skills")),
     section("experience", "Experience", ...cards("experience")),
     section("projects", "Projects",
-      el("p", { className: "hint" }, "On your CV this section is headed \"Projects\". You can change that under More options."),
+      el("p", { className: "hint" }, "You can change the heading of this section on your CV under More options."),
       ...cards("projects")),
     section("education-section", "Education",
       field("education", "Education and qualifications", { required: true, rows: 4, kind: "lines", hint: "One on each line." })),
@@ -247,6 +264,94 @@ function render() {
         el("p", { className: "hint" }, "Leave a box empty to keep the usual heading."),
         ...HEADINGS.map(([key, title]) => field(`section_titles.${key}`, `Heading for ${key}`, { placeholder: title })))),
   );
+  changed();
+}
+
+// What follows from the form's content, once Python is there to work it out.
+function changed() {
+  if (!bridge) return;
+  showNotes();
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(showPreview, PREVIEW_DELAY_MS);
+}
+
+// What the downloads change from what the form shows.
+function showNotes() {
+  let notes = [];
+  try {
+    notes = JSON.parse(bridge.notes(cvData()));
+  } catch (error) {
+    console.error(error);
+  }
+  const box = $("#notes");
+  const text = notes.join(" ");
+  if (box.textContent !== text) box.textContent = text; // unchanged text is not announced again
+  box.hidden = !text;
+}
+
+// ---------- tags and variants ----------
+
+// A job's bullets while its box is being edited: as they were before, and which of those
+// each line now stands for.
+const bulletEdits = new WeakMap();
+
+// The lines of a job as bullets. One keeps its tags and other keys when its text is unchanged,
+// or, with the number of lines unchanged, by its position. Both are judged against the last
+// keystroke and against the start of the edit, so that undoing a step brings the tags back.
+function rebullet(job, lines) {
+  const { base, from } = bulletEdits.get(job) ?? { base: job.bullets, from: job.bullets };
+  const now = job.bullets;
+  const found = [];
+  const free = new Set(base);
+  const match = (candidate) => lines.forEach((text, i) => {
+    const origin = found[i] ? undefined : candidate(text, i);
+    if (free.delete(origin)) found[i] = origin;
+  });
+  match((text, i) => (base[i]?.text === text ? base[i] : undefined));
+  match((text) => [...free].find((b) => b.text === text));
+  match((text) => from[now.findIndex((b, j) => b.text === text && free.has(from[j]))]);
+  if (lines.length === now.length) match((_, i) => from[i]);
+  if (lines.length === base.length) match((_, i) => base[i]);
+  bulletEdits.set(job, { base, from: lines.map((_, i) => found[i]) });
+  return lines.map((text, i) => ({ ...found[i], text }));
+}
+
+// A group being renamed, against the name the variants still know it by.
+const namedInVariants = new Map();
+
+const skillOrders = () => Object.values(state.variants ?? {}).filter((v) => Array.isArray(v?.skill_order));
+const knownAs = (group) => (namedInVariants.get(group) ?? group.group).trim();
+const othersKnownAs = (name, group) => state.skills.some((g) => g !== group && knownAs(g) === name);
+
+// Gives the variants the new names. An empty name, or one that would mix up two groups'
+// places in the variants, waits. All at once, so that two groups can swap names.
+function renameGroups() {
+  const ready = new Set(state.skills.filter((group) => {
+    const name = group.group.trim();
+    return namedInVariants.has(group) && name && !state.skills.some((g) => g !== group && g.group.trim() === name);
+  }));
+  const taken = (group) => state.skills.some((g) => !ready.has(g) && knownAs(g) === group.group.trim());
+  for (let blocked; (blocked = [...ready].find(taken));) ready.delete(blocked);
+
+  const names = new Map([...ready]
+    .filter((group) => !othersKnownAs(knownAs(group), group))
+    .map((group) => [knownAs(group), group.group.trim()]));
+  for (const variant of skillOrders()) {
+    variant.skill_order = variant.skill_order.map((n) => names.get(n) ?? n);
+  }
+  for (const group of ready) namedInVariants.delete(group);
+}
+
+function removeGroup(index) {
+  const [group] = state.skills.splice(index, 1);
+  const name = knownAs(group);
+  namedInVariants.delete(group);
+  if (!othersKnownAs(name)) {
+    for (const variant of skillOrders()) {
+      variant.skill_order = variant.skill_order.filter((n) => n !== name);
+    }
+  }
+  renameGroups(); // the name one was waiting for may now be free
 }
 
 function focusButton(name, index, action) {
@@ -266,9 +371,21 @@ form.addEventListener("input", (event) => {
   let value = event.target.value;
   // The bridge tidies each line; the draft keeps what was typed.
   if (kind) value = value ? value.split("\n") : [];
-  if (kind === "bullets") value = value.map((text) => ({ text }));
+  if (kind === "bullets") value = rebullet(parent, value);
+  if (path.startsWith("skills.") && key === "group" && !namedInVariants.has(parent)) {
+    namedInVariants.set(parent, parent.group);
+  }
   parent[key] = value;
   unmark(event.target);
+  saveDraft();
+});
+
+// The end of an edit. The variants follow a group's new name now, not letter by letter.
+form.addEventListener("change", (event) => {
+  const { field: path = "", kind } = event.target.dataset;
+  if (kind === "bullets") bulletEdits.delete(at(path.slice(0, -".bullets".length)));
+  if (!/^skills\.\d+\.group$/.test(path)) return;
+  renameGroups();
   saveDraft();
 });
 
@@ -285,6 +402,7 @@ form.addEventListener("click", (event) => {
       && !confirm(`Remove ${LISTS[name].title.toLowerCase()} ${index + 1}? This cannot be undone.`)) return;
 
   if (add) items.push(blankEntry(entryShape(name)));
+  else if (action === "remove" && name === "skills") removeGroup(index);
   else if (action === "remove") items.splice(index, 1);
   else [items[index], items[other]] = [items[other], items[index]];
 
@@ -324,7 +442,7 @@ function where(path) {
   return list ? `${list.title} ${Number(path.slice(list.path.length + 1).split(".")[0]) + 1}: ` : "";
 }
 
-function showErrors(errors) {
+function showErrors(errors, doing) {
   const links = errors.map(({ path, message }, i) => {
     const input = document.getElementById(idFor("f", path));
     input?.setAttribute("aria-invalid", "true");
@@ -341,10 +459,75 @@ function showErrors(errors) {
     return el("li", {}, link);
   });
   const box = $("#errors");
-  box.replaceChildren(el("p", {}, "Please fix these before downloading:"), el("ul", {}, ...links));
+  box.replaceChildren(el("p", {}, `Please fix these before ${doing}:`), el("ul", {}, ...links));
   box.hidden = false;
   box.focus();
 }
+
+// ---------- preview ----------
+
+// The paper on screen: build.py's @page margins only take effect in print, so they are padding here.
+const MARGIN_Y_IN = 0.62;
+const PAPER_CSS = `html { background: #fff; } body { width: 210mm; padding: ${MARGIN_Y_IN}in 0.7in; }`;
+const PX_PER_MM = 96 / 25.4;
+const PAGE = { width: 210 * PX_PER_MM, height: 297 * PX_PER_MM, margins: 2 * MARGIN_Y_IN * 96 };
+const PREVIEW_DELAY_MS = 300; // after the last keystroke
+
+const previewFrame = $("#preview-frame");
+let previewTimer = 0;
+
+// Scales the paper to the width there is, and judges its length. An estimate: page breaks are not laid out.
+function fitPreview() {
+  const sheet = $("#sheet");
+  const body = previewFrame.contentDocument.querySelector("#paper") && previewFrame.contentDocument.body;
+  const laidOut = body ? body.offsetHeight : 0;
+  const height = Math.max(laidOut, PAGE.height);
+  const scale = Math.min(1, sheet.clientWidth / PAGE.width);
+  previewFrame.style.height = `${height}px`;
+  previewFrame.style.transform = `scale(${scale})`;
+  sheet.style.height = `${height * scale}px`;
+
+  const long = laidOut - PAGE.margins > 2 * (PAGE.height - PAGE.margins);
+  const warning = $("#long-warning");
+  const text = long ? "This CV looks longer than two pages." : "";
+  if (warning.textContent !== text) warning.textContent = text; // unchanged text is not announced again
+  warning.hidden = !long;
+}
+
+async function settlePreview() {
+  const page = previewFrame.contentDocument;
+  if (!page.querySelector("#paper")) return;
+  // A link clicked here would load another page into the frame.
+  for (const link of page.querySelectorAll("a[href]")) link.removeAttribute("href");
+  void page.body.offsetHeight; // lay the page out, so that the fonts it needs start loading
+  await page.fonts.ready;
+  fitPreview();
+}
+
+function showPreview() {
+  let html;
+  try {
+    html = bridge.preview(cvData());
+  } catch (error) {
+    console.error(error);
+    return;
+  }
+  const page = previewFrame.contentDocument;
+  if (!page.querySelector("#paper")) {
+    // The frame's source holds the styles only: a CV in it would still be there after "Clear everything".
+    const empty = html.replace(/<title>[\s\S]*<\/title>/, "").replace(/<body>[\s\S]*<\/body>/, "<body></body>");
+    previewFrame.srcdoc = withStyle(empty, ' id="paper"', `${fontFaces()} ${PAPER_CSS}`);
+    return; // its load event fills it
+  }
+  // Only the body changes, so that the paper does not blink on each pause in typing.
+  page.body.replaceWith(page.adoptNode(new DOMParser().parseFromString(html, "text/html").body));
+  settlePreview();
+}
+
+previewFrame.addEventListener("load", () => {
+  if (previewFrame.contentDocument.querySelector("#paper")) showPreview();
+});
+window.addEventListener("resize", fitPreview);
 
 // ---------- downloads ----------
 
@@ -365,11 +548,14 @@ function fontFaces() {
     .join("\n");
 }
 
+const withStyle = (html, attributes, css) =>
+  // build.py escapes all text, so the only "</head>" is the real one.
+  html.replace("</head>", () => `<style${attributes}>${css}</style></head>`);
+
 async function printCv(html, stem) {
   const frame = $("#print-frame");
   const loaded = new Promise((resolve) => frame.addEventListener("load", resolve, { once: true }));
-  // build.py escapes all text, so the only "</head>" is the real one.
-  frame.srcdoc = html.replace("</head>", () => `<style>${fontFaces()}</style></head>`);
+  frame.srcdoc = withStyle(html, "", fontFaces());
   await loaded;
   const page = frame.contentDocument;
   void page.body.offsetHeight; // lay the page out, so that the fonts it needs start loading
@@ -393,24 +579,30 @@ async function download(format) {
   clearErrors();
   const data = cvData();
   const errors = JSON.parse(bridge.validate(data));
-  if (errors.length) return showErrors(errors);
-  const bytes = decode(bridge.make(data, format === "pdf" ? "html" : format));
+  if (errors.length) return showErrors(errors, format === "yaml" ? "saving" : "downloading");
   const name = bridge.filename(data, format);
+  if (format === "yaml") return save(bridge.save_yaml(data), MIME.yaml, name);
+  const bytes = decode(bridge.make(data, format === "pdf" ? "html" : format));
   if (format === "pdf") await printCv(new TextDecoder().decode(bytes), name.slice(0, -".pdf".length));
   else save(bytes, MIME[format], name);
 }
 
-for (const format of ["pdf", "docx", "txt", "md"]) {
-  $(`#dl-${format}`).addEventListener("click", async (event) => {
+for (const [id, format] of [["dl-pdf", "pdf"], ["dl-docx", "docx"], ["dl-txt", "txt"], ["dl-md", "md"], ["save", "yaml"]]) {
+  $(`#${id}`).addEventListener("click", async (event) => {
     const button = event.currentTarget;
     button.disabled = true; // a double-click must not open two print windows
     $("#status").textContent = "";
     try {
       await download(format);
     } catch (error) {
-      console.error(error);
-      $("#status").replaceChildren("Sorry, that file could not be made. Please try again.",
-        kept(" Your details are still here, so you can also reload the page first."));
+      if (String(error.message).includes(BAD_DEFAULT)) {
+        console.warn(error); // the file's fault, and trying again will not help
+        $("#status").textContent = BAD_DEFAULT;
+      } else {
+        console.error(error);
+        $("#status").replaceChildren("Sorry, that file could not be made. Please try again.",
+          kept(" Your details are still here, so you can also reload the page first."));
+      }
     } finally {
       button.disabled = false;
       if (document.activeElement === document.body) button.focus();
@@ -424,6 +616,7 @@ for (const format of ["pdf", "docx", "txt", "md"]) {
 function reloadDraft() {
   const focused = document.activeElement?.id;
   state = loadDraft();
+  namedInVariants.clear();
   $("#print-frame").removeAttribute("srcdoc");
   clearErrors();
   render();
@@ -443,18 +636,86 @@ window.addEventListener("pageshow", (event) => {
   if (event.persisted && !onlyOnScreen()) reloadDraft();
 });
 
-// ---------- clear and theme ----------
+// ---------- start again and open ----------
 
-$("#clear").addEventListener("click", () => {
-  if (!confirm("Clear everything you have typed? This cannot be undone.")) return;
-  state = blankState();
-  store(DRAFT_KEY, null);
+// Puts another CV, or a blank one, in the form.
+function replaceForm(next) {
+  state = next;
+  namedInVariants.clear();
   $("#print-frame").removeAttribute("srcdoc");
+  $("#open-message").textContent = "";
   clearErrors();
   form.querySelector("details").open = false;
   render();
+}
+
+function startBlank() {
+  replaceForm(blankState());
+  store(DRAFT_KEY, null);
   form.querySelector("input").focus();
+}
+
+// Whether there is anything to lose. The heading a blank form starts with is not.
+function typed() {
+  const titles = { ...state.section_titles };
+  if (titles.projects === blankState().section_titles.projects) delete titles.projects;
+  return hasText({ ...state, section_titles: titles });
+}
+
+const mayReplace = () => !typed() || confirm("Replace what is in the form? This cannot be undone.");
+
+$("#clear").addEventListener("click", () => {
+  if (confirm("Clear everything you have typed? This cannot be undone.")) startBlank();
 });
+
+$("#blank").addEventListener("click", () => {
+  if (mayReplace()) startBlank();
+});
+
+// Fills the form from a saved file that `read` returns. A file that cannot be read changes nothing.
+async function openSaved(read, done, failed) {
+  const buttons = [$("#example"), $("#open")];
+  const message = $("#open-message");
+  for (const button of buttons) button.disabled = true;
+  message.textContent = "";
+  try {
+    const { data, error } = JSON.parse(bridge.open_yaml(await read()));
+    if (error) {
+      message.textContent = error;
+      return;
+    }
+    // Without a heading of its own, a file's projects are headed as the command line heads them.
+    data.section_titles = { projects: BUILD_PROJECTS_HEADING, ...data.section_titles };
+    const next = toState(data);
+    if (!mayReplace()) return;
+    replaceForm(next);
+    saveDraft();
+    message.textContent = done;
+  } catch (error) {
+    console.warn(error); // not a fault in the page: a file that is not UTF-8 text, or no connection
+    message.textContent = failed;
+  } finally {
+    for (const button of buttons) button.disabled = false;
+  }
+}
+
+$("#example").addEventListener("click", () => openSaved(
+  async () => (await fetchFile("example.yaml")).text(), "The example is in the form. It is made up.", NO_EXAMPLE));
+
+$("#open").addEventListener("click", () => $("#file").click());
+
+$("#file").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  event.target.value = ""; // so that the same file can be chosen again
+  if (!file) return;
+  openSaved(async () => {
+    // One byte over the limit is enough to be refused, however big the file is.
+    const bytes = await file.slice(0, FILE_LIMIT + 1).arrayBuffer();
+    return new TextDecoder("utf-8", { fatal: file.size <= FILE_LIMIT }).decode(bytes);
+  }, "Your saved file is in the form.", UNREADABLE);
+});
+
+// ---------- theme ----------
 
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
@@ -494,12 +755,13 @@ async function startPython() {
     // loadPackage only logs a failure, and build.py imports docx when first used.
     python.runPython("import docx, lxml, yaml");
     bridge = python.pyimport("bridge");
-    for (const button of document.querySelectorAll("[id^='dl-']")) button.disabled = false;
+    for (const button of document.querySelectorAll(".needs-python")) button.disabled = false;
+    changed();
     $("#status").textContent = "Ready.";
     document.body.dataset.ready = "true";
   } catch (error) {
     console.error(error);
-    $("#status").replaceChildren("The download tool could not load. Check your connection and reload the page.",
+    $("#status").replaceChildren("The part that opens and downloads files could not load. Check your connection and reload the page.",
       kept(" What you have typed is kept."));
   }
 }
@@ -510,6 +772,7 @@ try {
 } catch { /* storage is blocked */ }
 setTheme(theme === "light" ? "light" : "dark");
 render();
+fitPreview();
 setDraftFails(!store(PROBE_KEY, "1"));
 store(PROBE_KEY, null);
 startPython();

@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -54,6 +55,26 @@ class FetchTest(unittest.TestCase):
         assemble.fetch(asset, self.out, cache)
         self.assertEqual((self.out / "file.bin").read_bytes(), DATA)
         self.assertEqual((cache / asset["sha256"]).read_bytes(), DATA)
+
+class AssembleTest(unittest.TestCase):
+    def test_the_example_is_copied(self):
+        web = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as tmp:
+            # The published tree's layout: build.py and examples/ next to web/.
+            tree = Path(tmp) / "tree"
+            (tree / "web").mkdir(parents=True)
+            for name in assemble.PAGE_FILES:
+                (tree / "web" / name).write_bytes(b"page")
+            (tree / "web" / "assets.json").write_text("[]", encoding="utf-8")
+            (tree / "build.py").write_bytes(b"build")
+            example = web.parent / "examples" / "office-administrator" / "cv.yaml"
+            (tree / "examples" / "office-administrator").mkdir(parents=True)
+            (tree / "examples" / "office-administrator" / "cv.yaml").write_bytes(example.read_bytes())
+            (Path(tmp) / "out" / "pyodide").mkdir(parents=True)
+            with mock.patch.object(assemble, "WEB", tree / "web"):
+                assemble.assemble(Path(tmp) / "out")
+            self.assertEqual((Path(tmp) / "out" / "example.yaml").read_bytes(), example.read_bytes())
+
 
 class RefreshTest(unittest.TestCase):
     """As left by a version bump: stale wheel names, paths and hashes."""

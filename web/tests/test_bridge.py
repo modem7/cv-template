@@ -4,6 +4,8 @@ import base64
 import io
 import json
 import sys
+import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -20,6 +22,9 @@ import build  # noqa: E402
 # In the source repo the root cv.yaml is private, so the fictional one is under public/.
 # The published template has no public/ folder and its root cv.yaml is the example.
 EXAMPLE = (ROOT / "public" if (ROOT / "public").is_dir() else ROOT) / "cv.yaml"
+
+
+OFFICE = EXAMPLE.parent / "examples" / "office-administrator" / "cv.yaml"
 
 
 def example():
@@ -196,15 +201,17 @@ class Normalise(unittest.TestCase):
     def test_bullet_lines_are_cleaned(self):
         out = bridge.normalise({"experience": [{"role": " Clerk ", "bullets": [
             {"text": "  - Filed post.  "}, {"text": ""}, {"text": "• Answered calls."},
-            {"text": "*Booked rooms.", "tags": []}, {"text": "  •  "}]}],
+            {"text": "* Booked rooms.", "tags": []}, {"text": "  •  "}]}],
             "education": ["- GCSEs", " "]})
         self.assertEqual(out["experience"], [{"role": "Clerk", "bullets": [
             {"text": "Filed post."}, {"text": "Answered calls."}, {"text": "Booked rooms."}]}])
         self.assertEqual(out["education"], ["GCSEs"])
 
     def test_a_minus_before_a_figure_is_kept(self):
-        out = bridge.normalise({"education": ["-40% build time.", "*2 awards", "- 5 GCSEs", "•3 A levels"]})
-        self.assertEqual(out["education"], ["-40% build time.", "*2 awards", "5 GCSEs", "3 A levels"])
+        out = bridge.normalise({"education": ["-40% build time.", "*2 awards", "- 5 GCSEs", "•3 A levels",
+                                              "*nix admin", "-v flag", "**Bold** award"]})
+        self.assertEqual(out["education"], ["-40% build time.", "*2 awards", "5 GCSEs", "3 A levels",
+                                            "*nix admin", "-v flag", "**Bold** award"])
 
     def test_empty_optional_parts_are_omitted(self):
         out = bridge.normalise({"name": "A", "tagline": " ", "clearance": "", "languages": "",
@@ -273,6 +280,197 @@ class Make(unittest.TestCase):
     def test_unknown_format_is_refused(self):
         with self.assertRaises(ValueError):
             bridge.make(json.dumps(example()), "pdf")
+
+
+def opened(text):
+    return json.loads(bridge.open_yaml(text))
+
+
+def saved(data):
+    return bridge.save_yaml(json.dumps(data))
+
+
+def without_blanks(node):
+    """A saved file leaves blank things out, so "clearance: ''" and no clearance are the same data."""
+    if isinstance(node, dict):
+        return {k: without_blanks(v) for k, v in node.items() if v != ""}
+    return [without_blanks(v) for v in node] if isinstance(node, list) else node
+
+
+class OpenAndSave(unittest.TestCase):
+    def test_round_trip_of_the_examples(self):
+        for path in (EXAMPLE, OFFICE):
+            with self.subTest(path=path.parent.name):
+                text = path.read_text(encoding="utf-8")
+                out = saved(opened(text)["data"])
+                self.assertEqual(yaml.safe_load(out), without_blanks(yaml.safe_load(text)))
+                self.assertEqual(list(yaml.safe_load(out)), [k for k in yaml.safe_load(text) if k != "clearance"])
+
+    def test_unknown_keys_keep_their_values_and_types(self):
+        extra = {"number": 7, "ratio": 1.5, "flag": True, "none": None, "empty": "", "list": [1, "1", []],
+                 "padded": "  x  "}
+        data = complete()
+        data.update(extra, variants={"default": {}, "other": {"tagline": "T", "emphasise_tags": []}})
+        data["contact"].update(extra)
+        data["skills"][0].update(extra)
+        data["experience"][0].update(extra)
+        data["experience"][0]["bullets"][0].update(extra, tags=["a"])
+        data["projects"] = [{"name": "Thing", "url": "https://example.com", "text": "A.", **extra}]
+        data["section_titles"] = {"other": 3}
+        got = opened(yaml.safe_dump(data, sort_keys=False))["data"]
+        self.assertEqual(got, data)
+        back = yaml.safe_load(saved(got))
+        self.assertEqual(back, data)
+        self.assertIs(type(back["number"]), int)
+        self.assertIs(back["experience"][0]["flag"], True)
+
+    def test_hand_written_values_load_as_text(self):
+        got = opened("name: Sam\nexperience:\n- role: Clerk\n  start: 2019\n  end: 2020-05-01\n"
+                     "  bullets:\n  - Filed post.\n  - Cut costs: by a tenth\n"
+                     "skills:\n- group: Office\n  items: Filing\n"
+                     "since: 2020-01-02\nwhen: {2021-01-01: 2021-02-03 10:00:00}\nbig: .nan\n")["data"]
+        job = got["experience"][0]
+        self.assertEqual((job["start"], job["end"]), ("2019", "2020-05-01"))
+        self.assertEqual(job["bullets"], [{"text": "Filed post."}, {"text": "Cut costs: by a tenth"}])
+        self.assertEqual(got["skills"][0]["items"], ["Filing"])
+        self.assertEqual(got["since"], "2020-01-02")
+        self.assertEqual(got["when"], {"2021-01-01": "2021-02-03 10:00:00"})
+        self.assertEqual(got["big"], ".nan")
+
+    def test_a_line_break_inside_one_line_of_the_form_becomes_a_space(self):
+        cv = complete()
+        cv["experience"][0]["bullets"] = [{"text": "- Filed the post\nand the invoices.\n", "tags": ["admin"]}]
+        cv["skills"][0]["items"] = ["Filing \n\n  and  sorting"]
+        cv["education"] = ["GCSEs,\nExample School"]
+        data = json.loads(bridge.open_yaml(yaml.safe_dump(cv)))["data"]
+        self.assertEqual(data["experience"][0]["bullets"],
+                         [{"text": "Filed the post and the invoices.", "tags": ["admin"]}])
+        self.assertEqual(data["skills"][0]["items"], ["Filing and  sorting"])
+        self.assertEqual(data["education"], ["GCSEs, Example School"])
+
+    def test_files_that_cannot_be_opened(self):
+        aliases = "name: x\na: &a [1,1,1,1,1,1,1,1,1,1]\n" + "".join(
+            f"{n}: &{n} [{', '.join(['*' + p] * 10)}]\n" for p, n in zip("abcdefgh", "bcdefghi"))
+        for label, text in (("big", "name: " + "x" * 1_000_001), ("parse", "name: [unclosed"),
+                            ("bad date", "name: 2020-13-45"), ("bad tag", "name: !!bool maybe"),
+                            ("two documents", "name: a\n---\nname: b"), ("list", "- name"), ("text", "hello"),
+                            ("empty", ""), ("unrelated", "services: {}"), ("self", "name: x\na: &a [*a]"),
+                            ("aliases", aliases), ("deep", "name: " + "[" * 5000 + "]" * 5000)):
+            with self.subTest(label):
+                got = opened(text)
+                self.assertEqual(list(got), ["error"])
+                for word in ("YAML", "key", "mapping", "\u2014"):
+                    self.assertNotIn(word, got["error"])
+
+    def test_known_fields_read_as_they_were_written(self):
+        got = opened("name: NO\ntitle: 1_000\nclearance: no\ncontact:\n  phone: +441234567890\n  location: 0123\n"
+                     "skills:\n- group: 2020.10\n  items: [2:1, yes]\neducation:\n- 007\n"
+                     "section_titles:\n  summary: on\nvariants:\n  default:\n    skill_order: [2020.10]\n"
+                     "mine: [007, no]\nno: kept\n")["data"]
+        self.assertEqual((got["name"], got["title"], got["clearance"]), ("NO", "1_000", "no"))
+        self.assertEqual(got["contact"], {"phone": "+441234567890", "location": "0123"})
+        self.assertEqual(got["skills"], [{"group": "2020.10", "items": ["2:1", "yes"]}])
+        self.assertEqual(got["education"], ["007"])
+        self.assertEqual(got["section_titles"], {"summary": "on"})
+        self.assertEqual(got["variants"]["default"]["skill_order"], ["2020.10"])
+        self.assertEqual(got["mine"], [7, False])
+        self.assertEqual(got["no"], "kept")
+
+    def test_section_headings_that_are_not_a_list_of_headings_are_refused(self):
+        for titles in ("[Profile]", "Profile", "3"):
+            with self.subTest(titles=titles):
+                self.assertIn("section headings", opened(f"name: Sam\nsection_titles: {titles}\n")["error"])
+        for titles in ("", "{}", "[]"):
+            with self.subTest(titles=titles):
+                self.assertEqual(opened(f"name: Sam\nsection_titles: {titles}\n")["data"], {"name": "Sam"})
+
+    def test_deeply_nested_text_is_quick(self):
+        text = "name: " + "{a: " * 45 + "x" + "}" * 45
+        started = time.monotonic()
+        self.assertTrue(opened(text)["data"]["name"].endswith("x"))
+        self.assertLess(time.monotonic() - started, 5)
+
+    def test_a_number_too_big_for_the_browser_keeps_its_digits(self):
+        got = opened("name: Sam\nstaff_id: 12345678901234567890\nsmall: 9007199254740991\n")["data"]
+        self.assertEqual((got["staff_id"], got["small"]), ("12345678901234567890", 9007199254740991))
+
+    def test_long_runs_of_spaces_are_quick(self):
+        spaces = " " * 100_000
+        started = time.monotonic()
+        got = opened(f"name: Sam\neducation:\n- 'a{spaces}b'\n")["data"]
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertEqual(got["education"], [f"a{spaces}b"])
+
+    def test_one_known_field_is_enough(self):
+        self.assertEqual(opened("title: Clerk")["data"], {"title": "Clerk"})
+
+    def test_unicode_is_written_as_is_and_blanks_are_left_out(self):
+        data = {**complete(), "name": "Zo\u00eb \u0141ukasz", "clearance": " ", "projects": [{}]}
+        out = saved(data)
+        self.assertIn("name: Zo\u00eb \u0141ukasz\n", out)
+        self.assertNotIn("clearance", out)
+        self.assertNotIn("projects", out)
+
+    def test_saved_file_builds_with_build_py(self):
+        data = {**complete(), "variants": {"default": {"skill_order": [2020]}}}
+        data["skills"] = [{"group": 2020, "items": ["Filing"]}]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "cv.yaml"
+            path.write_text(saved(data), encoding="utf-8")
+            build.apply_variant(build.load(path), "default")
+
+    def test_incomplete_form_is_not_saved(self):
+        with self.assertRaises(ValueError):
+            saved({})
+
+
+class Notes(unittest.TestCase):
+    def notes(self, default, **change):
+        return json.loads(bridge.notes(json.dumps({**complete(), **change, "variants": {"default": default}})))
+
+    def test_nothing_to_say(self):
+        self.assertEqual(json.loads(bridge.notes(json.dumps(complete()))), [])
+        for default in ({}, None, {"title": "Office Clerk"}, {"skill_order": ["Office"]},
+                        {"emphasise_tags": ["x"]}, {"skill_order": ["Gone"]}, {"colour": "red"}, 5):
+            with self.subTest(default=default):
+                self.assertEqual(self.notes(default), [])
+        self.assertEqual(json.loads(bridge.notes("{}")), [])
+
+    def test_each_change_is_named(self):
+        two = [{"group": "Office", "items": ["Filing"]}, {"group": "Other", "items": ["Tea"]}]
+        job = {**complete()["experience"][0], "bullets": [{"text": "A."}, {"text": "B.", "tags": ["x"]}]}
+        for default, word in (({"title": "Boss"}, "job title"), ({"tagline": "Tidy"}, "tagline"),
+                              ({"summary": "Other."}, "summary"), ({"skill_order": ["Other"]}, "order of skills"),
+                              ({"emphasise_tags": ["x"]}, "order of job points")):
+            with self.subTest(word=word):
+                out = self.notes(default, skills=two, experience=[job])
+                self.assertEqual(len(out), 1)
+                self.assertIn(word, out[0])
+
+
+class Preview(unittest.TestCase):
+    def test_any_form_state(self):
+        for data in ({}, None, [], "x", {"skills": [{}], "experience": [{}], "projects": [{}],
+                                         "volunteering": [{}], "contact": {"links": [{}]}},
+                     {"experience": [{"note": 1}], "skills": [{"note": 1}], "projects": [{"note": 1}],
+                      "volunteering": [{"note": 1}], "contact": {"links": [{"note": 1}]}},
+                     {"variants": {"default": {"skill_order": ["Gone"]}}, "section_titles": ["x"]},
+                     {"variants": ["default"]}, {"variants": "default"}, {"variants": {"default": 5}}):
+            with self.subTest(data=data):
+                self.assertIn("<h2>Summary</h2>", bridge.preview(json.dumps(data)))
+
+    def test_it_is_what_the_download_shows(self):
+        data = {**example(), "variants": {"default": {"title": "Boss"}}}
+        self.assertEqual(bridge.preview(json.dumps(data)), made(data, "html").decode("utf-8"))
+
+    def test_typed_text_shows_and_unsafe_links_are_dropped(self):
+        page = bridge.preview(json.dumps({
+            "name": "Sam <b>", "contact": {"links": [{"label": "a", "url": "javascript:alert(1)"}]},
+            "projects": [{"name": "Thing", "url": "data:text/html,x"}]}))
+        self.assertIn("Sam &lt;b&gt;", page)
+        self.assertIn("Thing", page)
+        self.assertNotIn("javascript:", page)
+        self.assertNotIn("data:text", page)
 
 
 class Filename(unittest.TestCase):

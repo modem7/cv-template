@@ -60,6 +60,8 @@ def assemble(out, cache=None):
     for name in PAGE_FILES:
         shutil.copyfile(WEB / name, out / name)
     shutil.copyfile(WEB.parent / "build.py", out / "build.py")
+    # "Try an example" loads it.
+    shutil.copyfile(WEB.parent / "examples" / "office-administrator" / "cv.yaml", out / "example.yaml")
     assets = json.loads((WEB / "assets.json").read_text(encoding="utf-8"))
     for asset in assets:
         fetch(asset, out, cache)

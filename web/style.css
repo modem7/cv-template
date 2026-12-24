@@ -78,5 +78,19 @@ button:disabled { opacity: 0.5; cursor: default; }
 .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.5rem; }
 #errors { border: 2px solid var(--error); border-radius: 6px; padding: 0 0.75rem; margin: 0 0 1rem; }
 #errors a { color: var(--error); }
+/* The card is the pane, not the section, which is as tall as the form beside it. */
+#preview { background: none; padding: 0; }
+#preview .pane { background: var(--card); border-radius: 8px; padding: 1rem; }
+#sheet { position: relative; overflow: hidden; max-width: 210mm; margin: 0 auto; background: #fff; }
+#preview-frame { position: absolute; top: 0; left: 0; width: 210mm; border: 0; transform-origin: 0 0; color-scheme: light; }
+#long-warning { border-left-color: var(--error); }
+/* The preview beside the form, staying in view as the form scrolls. */
+@media (min-width: 70rem) {
+  header, main { max-width: 98rem; }
+  main { display: grid; grid-template-columns: minmax(0, 46rem) minmax(0, 1fr); column-gap: 1rem; align-items: start; }
+  #edit, .actions { grid-column: 1; }
+  #preview { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; }
+  #preview .pane { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; scrollbar-gutter: stable; }
+}
 /* Off screen rather than display:none, which some browsers print as a blank page. */
 #print-frame { position: fixed; left: -10000px; top: 0; width: 210mm; height: 297mm; border: 0; }

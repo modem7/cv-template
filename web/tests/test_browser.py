@@ -12,6 +12,7 @@ DIR is a folder that web/assemble.py wrote. It is served on 127.0.0.1 for the ru
 import argparse
 import functools
 import io
+import json
 import sys
 import tempfile
 import threading
@@ -23,6 +24,7 @@ from pathlib import Path
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "build.py").is_file())
 sys.path.insert(0, str(ROOT))
 
+import yaml  # noqa: E402
 from playwright.sync_api import expect, sync_playwright  # noqa: E402
 
 import build  # noqa: E402
@@ -56,6 +58,55 @@ CV = {
     "clearance": "Basic DBS check",
     "section_titles": {"projects": "Projects"},
 }
+
+# A file written by hand, with keys and tags the form does not show.
+OWN_FILE = """
+name: Sam Example
+title: Baker
+nickname: Sammy
+contact:
+  email: sam@example.com
+  pager: "123"
+summary: Bakes bread.
+skills:
+  - group: Ovens
+    items: [Deck ovens]
+    level: high
+  - group: Dough
+    items: [Sourdough]
+  - group: Counter
+    items: [Till]
+experience:
+  - role: Baker
+    company: Example Bakery
+    start: "2020"
+    end: Present
+    note:
+    bullets:
+      - text: Baked the bread.
+        tags: [bread]
+        source: diary
+      - text: Served customers.
+        tags: [service]
+  - role: Assistant
+    company: Sample Cafe
+    start: "2018"
+    end: "2020"
+    bullets:
+      - text: Washed up.
+        tags: [kitchen]
+education: [Food hygiene certificate]
+section_titles:
+  projects: Projects
+  hobbies: Pastimes
+variants:
+  default: {}
+  front:
+    skill_order: [Counter, Ovens]
+    emphasise_tags: [service]
+  back:
+    skill_order: [Dough, Counter]
+"""
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -164,11 +215,35 @@ class Page(unittest.TestCase):
         self.page.click("summary")
         self.fill("clearance", CV["clearance"])
 
-    def download(self, fmt):
+    def download(self, fmt, stem=STEM):
         with self.page.expect_download() as info:
-            self.page.click(f"#dl-{fmt}")
-        self.assertEqual(info.value.suggested_filename, f"{STEM}.{fmt}")
+            self.page.click("#save" if fmt == "yaml" else f"#dl-{fmt}")
+        self.assertEqual(info.value.suggested_filename, f"{stem}.{fmt}")
         return Path(info.value.path()).read_bytes()
+
+    def open_file(self, content, name="cv.yaml"):
+        data = content if isinstance(content, bytes) else content.encode("utf-8")
+        self.page.set_input_files("#file", files=[{"name": name, "mimeType": "text/yaml", "buffer": data}])
+
+    def open_own_file(self):
+        self.open()
+        self.open_file(OWN_FILE)
+        expect(self.field("name")).to_have_value("Sam Example")
+
+    def saved(self):
+        return yaml.safe_load(self.download("yaml", "Sam_Example_CV"))
+
+    def click_card(self, name, index, action):
+        self.page.click(f'[data-list="{name}"][data-index="{index}"][data-action="{action}"]')
+
+    def rename(self, index, name):
+        box = self.field(f"skills.{index}.group")
+        box.fill("")
+        box.press_sequentially(name)  # one input event a letter, then one change
+        box.press("Tab")
+
+    def example(self):
+        return yaml.safe_load((self.site / "example.yaml").read_text(encoding="utf-8"))
 
     def expected(self):
         return build.apply_variant(CV, "default")
@@ -353,6 +428,337 @@ class Page(unittest.TestCase):
         self.fill("name", "Only On Screen")
         self.page.evaluate("(key) => dispatchEvent(new StorageEvent('storage', {key}))", DRAFT_KEY)
         expect(self.field("name")).to_have_value("Only On Screen")
+
+    # ---------- preview ----------
+
+    def preview(self):
+        return self.page.frame_locator("#preview-frame")
+
+    def test_typed_name_appears_in_the_preview(self):
+        self.open()
+        expect(self.page.locator("#preview-frame")).to_have_attribute("title", "Preview of your CV")
+        self.fill("name", NAME)
+        expect(self.preview().locator("h1")).to_have_text(NAME)
+        self.add("links")
+        self.fill("contact.links.0.url", "example.com/zoe")
+        link = self.preview().locator(".contact a", has_text="zoe")
+        expect(link).to_have_text("example.com/zoe")
+        self.assertIsNone(link.get_attribute("href"), "a click would take the preview to another page")
+        self.page.click("#blank")
+        expect(self.preview().locator("h1")).to_have_text("")
+
+    def test_a_long_cv_warns_and_a_short_one_does_not(self):
+        self.open()
+        warning = self.page.locator("#long-warning")
+        self.page.click("#example")
+        expect(self.preview().locator("h1")).to_have_text("Emily Parker")
+        self.page.wait_for_timeout(1000)
+        expect(warning).to_be_hidden()
+        short = self.field("experience.0.bullets").input_value()
+        self.fill("experience.0.bullets", "\n".join(f"Point {i} of a long list." for i in range(120)))
+        expect(warning).to_be_visible()
+        expect(warning).to_have_text("This CV looks longer than two pages.")
+        self.assertIn(b"Point 119", self.download("md", "Emily_Parker_CV"), "a warning never blocks")
+        self.fill("experience.0.bullets", short)
+        expect(warning).to_be_hidden()
+
+    def test_no_script_runs_in_the_preview(self):
+        self.open()
+        self.fill("name", SUMMARY)
+        expect(self.preview().locator("h1")).to_have_text(SUMMARY)
+        expect(self.preview().locator("script")).to_have_count(0)
+        frame = self.page.locator("#preview-frame")
+        expect(frame).to_have_attribute("sandbox", "allow-same-origin")
+        frame.evaluate("""(frame) => new Promise((resolve) => {
+            frame.addEventListener('load', resolve, { once: true });
+            frame.srcdoc = '<script>parent.document.body.dataset.ran = "1"</scr' + 'ipt><p>loaded</p>';
+        })""")
+        expect(self.preview().locator("p")).to_have_text("loaded")
+        self.assertIsNone(self.page.locator("body").get_attribute("data-ran"))
+        # The browser reports the script it refused.
+        self.problems[:] = [p for p in self.problems if "Blocked script execution" not in p
+                            and "Content Security Policy" not in p]
+
+    def test_clear_leaves_nothing_of_the_cv_in_the_preview(self):
+        self.open()
+        self.fill("name", "Shared Computer")
+        self.reload()  # the first preview after a load is the one that used to stay in the frame's source
+        expect(self.preview().locator("h1")).to_have_text("Shared Computer")
+        font = self.preview().locator("h1").evaluate("(h) => getComputedStyle(h).fontFamily")
+        self.assertIn("Carlito", font, "the preview has the CV's own styles")
+        self.page.click("#clear")
+        expect(self.preview().locator("h1")).not_to_contain_text("Shared")
+        frame = self.page.locator("#preview-frame")
+        self.assertNotIn("Shared Computer", frame.get_attribute("srcdoc") or "")
+        self.assertNotIn("Shared Computer", frame.evaluate("(f) => f.contentDocument.documentElement.outerHTML"))
+
+    def test_preview_sits_beside_the_form_when_wide_and_below_when_narrow(self):
+        self.page.set_viewport_size({"width": 1440, "height": 900})
+        self.open()
+        self.page.click("#example")
+        expect(self.preview().locator("h1")).to_have_text("Emily Parker")
+        form, pane, frame = (self.page.locator(s) for s in ("#cv-form", "#preview", "#preview-frame"))
+        self.assertGreaterEqual(pane.bounding_box()["x"], form.bounding_box()["x"] + form.bounding_box()["width"])
+        for width in (1440, 420):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({"width": width, "height": 900})
+                self.page.wait_for_timeout(300)
+                box, outer = frame.bounding_box(), pane.bounding_box()
+                self.assertGreater(box["width"], 250)
+                self.assertLessEqual(box["x"] + box["width"], outer["x"] + outer["width"], "not scaled to fit")
+                self.assertTrue(self.page.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+        self.assertGreaterEqual(pane.bounding_box()["y"], form.bounding_box()["y"] + form.bounding_box()["height"])
+
+    # ---------- saved files ----------
+
+    def test_example_opens_and_md_matches_build_py(self):
+        self.open()
+        self.page.click("#example")
+        expect(self.field("name")).to_have_value("Emily Parker")
+        self.assertEqual(self.dialogs, [], "a blank form is replaced without asking")
+        got = self.download("md", "Emily_Parker_CV").decode("utf-8").replace("\r\n", "\n")
+        self.assertEqual(got, build.build_md(build.apply_variant(self.example(), "default")))
+        expect(self.page.locator("#notes")).to_be_hidden()
+
+    def test_open_save_and_reopen_give_the_same_file(self):
+        self.open()
+        self.page.click("#example")
+        expect(self.field("name")).to_have_value("Emily Parker")
+        first = self.download("yaml", "Emily_Parker_CV")
+        source, saved = self.example(), yaml.safe_load(first)
+        self.assertEqual(saved["variants"], source["variants"])
+        self.assertEqual(saved["experience"], source["experience"])
+        self.page.click("#blank")
+        expect(self.field("name")).to_have_value("")
+        self.open_file(first)
+        expect(self.field("name")).to_have_value("Emily Parker")
+        self.assertEqual(self.download("yaml", "Emily_Parker_CV"), first)
+
+    def test_unknown_keys_and_tags_survive_reload_typing_and_reorder(self):
+        self.open_own_file()
+        self.reload()
+        self.fill("summary", "Bakes good bread.")
+        self.fill("experience.0.role", "Head baker")
+        self.click_card("experience", 0, "down")
+        self.click_card("skills", 0, "down")
+        data = self.saved()
+        self.assertEqual(data["nickname"], "Sammy")
+        self.assertEqual(data["contact"]["pager"], "123")
+        self.assertEqual(data["section_titles"]["hobbies"], "Pastimes")
+        self.assertEqual(data["skills"][1], {"group": "Ovens", "items": ["Deck ovens"], "level": "high"})
+        job = data["experience"][1]
+        self.assertEqual(job["role"], "Head baker")
+        self.assertIn("note", job)
+        self.assertEqual(job["bullets"][0], {"text": "Baked the bread.", "tags": ["bread"], "source": "diary"})
+        self.assertEqual(data["variants"]["back"], {"skill_order": ["Dough", "Counter"]})
+        self.click_card("experience", 0, "remove")  # a card with an empty unknown key can be removed
+        expect(self.field("experience.1.role")).to_have_count(0)
+
+    def test_a_bullet_keeps_its_tags_by_text_or_position(self):
+        self.open_own_file()
+        box = self.field("experience.0.bullets")
+        baked = {"text": "Baked the bread.", "tags": ["bread"], "source": "diary"}
+        served = {"text": "Served customers.", "tags": ["service"]}
+
+        def bullets():
+            return self.saved()["experience"][0]["bullets"]
+
+        box.fill("Served customers.\nBaked the bread.")  # moved
+        self.assertEqual(bullets(), [served, baked])
+        box.fill("Served customers.\nBaked all the bread.")  # reworded in place
+        self.assertEqual(bullets(), [served, {**baked, "text": "Baked all the bread."}])
+        box.fill("New point.\nServed customers.\nBaked all the bread.")  # added
+        self.assertEqual(bullets(), [{"text": "New point."}, served, {**baked, "text": "Baked all the bread."}])
+        box.fill("Served customers.")  # removed
+        self.assertEqual(bullets(), [served])
+
+    def test_undoing_a_line_break_or_moving_a_line_keeps_the_tags(self):
+        self.open_own_file()
+        box = self.field("experience.0.bullets")
+        baked = {"text": "Baked the bread.", "tags": ["bread"], "source": "diary"}
+        served = {"text": "Served customers.", "tags": ["service"]}
+
+        def press(*keys):
+            for key in keys:
+                box.press(key)
+
+        box.click()
+        press("Control+Home", *["ArrowRight"] * len("Baked the"), "Enter", "Backspace", "Tab")
+        self.assertEqual(self.saved()["experience"][0]["bullets"], [baked, served])
+        box.click()
+        press("Control+Home", "Shift+ArrowDown", "Control+x", "Control+End", "Enter", "Control+v", "Backspace")
+        expect(box).to_have_value("Served customers.\nBaked the bread.")
+        press("Tab")
+        self.assertEqual(self.saved()["experience"][0]["bullets"], [served, baked])
+
+    def test_a_line_typed_after_a_new_one_keeps_the_tags(self):
+        self.open_own_file()
+        box = self.field("experience.0.bullets")
+        box.click()
+        box.press("Control+End")
+        box.press("Enter")
+        box.press_sequentially("New point.")
+        box.press("Control+Home")
+        box.press("Delete")
+        box.press_sequentially("M")
+        self.assertEqual([b.get("tags") for b in self.saved()["experience"][0]["bullets"]],
+                         [["bread"], ["service"], None])
+
+    def test_renaming_a_skill_group_updates_the_variants(self):
+        self.open_own_file()
+        self.rename(0, "Baking")
+        self.rename(2, "Shop")
+        data = self.saved()
+        self.assertEqual(data["variants"]["front"]["skill_order"], ["Shop", "Baking"])
+        self.assertEqual(data["variants"]["back"]["skill_order"], ["Dough", "Shop"])
+
+    def test_a_group_renamed_after_being_left_empty_updates_the_variants(self):
+        self.open_own_file()
+        box = self.field("skills.0.group")
+        box.fill("")
+        box.press("Tab")
+        self.click_card("skills", 0, "down")
+        self.rename(1, "Baking")
+        self.assertEqual(self.saved()["variants"]["front"]["skill_order"], ["Counter", "Baking"])
+
+    def test_passing_through_another_groups_name_keeps_the_variants(self):
+        self.open_own_file()
+        self.rename(0, "Dough")
+        self.rename(0, "Baking")
+        data = self.saved()
+        self.assertEqual(data["variants"]["back"]["skill_order"], ["Dough", "Counter"])
+        self.assertEqual(data["variants"]["front"]["skill_order"], ["Counter", "Baking"])
+
+    def orders(self):
+        variants = self.saved()["variants"]
+        return variants["front"]["skill_order"], variants["back"]["skill_order"]
+
+    def test_a_waiting_rename_happens_when_the_other_group_is_removed(self):
+        self.open_own_file()
+        self.rename(0, "Dough")
+        self.click_card("skills", 1, "remove")
+        self.assertEqual(self.orders(), (["Counter", "Dough"], ["Counter"]))
+
+    def test_a_waiting_rename_happens_when_the_other_group_is_renamed(self):
+        self.open_own_file()
+        self.rename(0, "Dough")
+        self.rename(1, "Rye")
+        self.assertEqual(self.orders(), (["Counter", "Dough"], ["Rye", "Counter"]))
+
+    def test_two_groups_can_swap_names(self):
+        self.open_own_file()
+        self.rename(0, "Dough")
+        self.rename(1, "Ovens")
+        self.assertEqual(self.orders(), (["Counter", "Dough"], ["Ovens", "Counter"]))
+
+    def test_removing_a_group_with_a_waiting_rename_leaves_the_other_alone(self):
+        self.open_own_file()
+        self.rename(0, "Dough")
+        self.click_card("skills", 0, "remove")
+        self.assertEqual(self.orders(), (["Counter"], ["Dough", "Counter"]))
+
+    def test_a_broken_default_variant_is_named_on_download(self):
+        self.open()
+        self.open_file(OWN_FILE.replace("default: {}", "default: {skill_order: [Gone]}"))
+        expect(self.field("name")).to_have_value("Sam Example")
+        for fmt in ("pdf", "docx", "txt", "md"):
+            with self.subTest(fmt):
+                self.page.click(f"#dl-{fmt}")
+                expect(self.page.locator("#status")).to_contain_text(
+                    "The default variant in this file cannot be used.")
+                expect(self.page.locator(f"#dl-{fmt}")).to_be_enabled()
+        self.assertEqual(self.downloads, [])
+
+    def test_an_example_that_cannot_be_fetched_is_not_called_damaged(self):
+        self.open()
+        self.fill("name", "Typed Name")
+        self.page.route("**/example.yaml", lambda route: route.fulfill(status=404, body=""))
+        self.page.click("#example")
+        message = self.page.locator("#open-message")
+        expect(message).to_contain_text("The example could not load. Check your connection")
+        expect(message).not_to_contain_text("damaged")
+        expect(self.field("name")).to_have_value("Typed Name")
+        self.assertEqual(self.dialogs, [])
+        # The browser reports the failed request itself.
+        self.problems[:] = [p for p in self.problems if "404" not in p]
+
+    def test_removing_a_skill_group_removes_it_from_the_variants(self):
+        self.open_own_file()
+        self.click_card("skills", 2, "remove")
+        data = self.saved()
+        self.assertEqual(data["variants"]["front"]["skill_order"], ["Ovens"])
+        self.assertEqual(data["variants"]["back"]["skill_order"], ["Dough"])
+
+    def test_replacing_a_form_with_text_asks_and_cancel_keeps_it(self):
+        self.open()
+        self.fill("name", "Typed Name")
+        self.accept = False
+        for action in ("#blank", "#example", "file"):
+            with self.subTest(action):
+                self.dialogs.clear()
+                if action == "file":
+                    self.open_file(OWN_FILE)
+                else:
+                    self.page.click(action)
+                expect(self.page.locator("#open-buttons button:disabled")).to_have_count(0)
+                self.page.wait_for_timeout(200)
+                self.assertEqual(self.dialogs, ["confirm"])
+                expect(self.field("name")).to_have_value("Typed Name")
+        self.accept = True
+        self.open_file(OWN_FILE)
+        expect(self.field("name")).to_have_value("Sam Example")
+        self.page.click("#blank")
+        expect(self.field("name")).to_have_value("")
+        self.dialogs.clear()
+        self.page.click("#blank")
+        self.assertEqual(self.dialogs, [], "nothing to lose")
+
+    def test_an_opened_file_without_a_projects_heading_gets_the_command_lines(self):
+        heading = "section_titles.projects"
+        self.open()
+        self.open_file(OWN_FILE.replace("  projects: Projects\n", ""))
+        expect(self.field(heading)).to_have_value("Open Source & Homelab")
+        self.reload()
+        expect(self.field(heading)).to_have_value("Open Source & Homelab")
+        self.assertEqual(self.saved()["section_titles"]["projects"], "Open Source & Homelab")
+        self.page.click("#clear")
+        expect(self.field(heading)).to_have_value("Projects")
+
+    def test_a_bad_file_shows_a_message_and_keeps_the_form(self):
+        self.open()
+        self.fill("name", "Typed Name")
+        message = self.page.locator("#open-message")
+        for content, wanted in (("name: [unclosed", "could not be read"),
+                                ("- just\n- a list", "does not look like a saved CV"),
+                                (b"name: Zo\xeb\ntitle: Baker", "could not be read"),
+                                ("name: x\n" + "#" * 1_000_001, "too big")):
+            with self.subTest(wanted):
+                self.open_file(content)
+                expect(message).to_contain_text(wanted)
+                expect(self.field("name")).to_have_value("Typed Name")
+        self.assertEqual(self.dialogs, [])
+
+    def test_saving_an_unfinished_form_lists_errors(self):
+        self.open()
+        self.page.click("#save")
+        expect(self.page.locator("#errors")).to_contain_text("Enter your name.")
+        expect(self.page.locator("#errors")).to_contain_text("before saving")
+        self.page.wait_for_timeout(500)
+        self.assertEqual(self.downloads, [])
+
+    def test_a_default_variant_that_changes_the_form_is_noted(self):
+        self.open()
+        self.open_file(OWN_FILE.replace("default: {}", "default: {title: Head Baker}"))
+        expect(self.page.locator("#notes")).to_contain_text("job title")
+        self.page.click("#blank")
+        expect(self.page.locator("#notes")).to_be_hidden()
+
+    def test_a_draft_from_the_first_release_loads(self):
+        self.open()
+        self.page.evaluate("([k, v]) => localStorage.setItem(k, v)", [DRAFT_KEY, json.dumps(CV)])
+        self.reload()
+        got = self.download("md").decode("utf-8").replace("\r\n", "\n")
+        self.assertEqual(got, build.build_md(self.expected()))
 
 
 def main():

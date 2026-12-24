@@ -15,21 +15,40 @@
   <button type="button" id="theme">Light theme</button>
 </header>
 <main>
+ <div id="edit">
   <p class="note">Your details stay on this device: nothing you type is sent anywhere. <span class="kept">A draft is saved in this browser as you type, so on a shared computer use "Clear everything" when you finish.</span></p>
   <p id="no-draft" class="note warning" role="alert" hidden>This browser cannot save a draft. What you type may be lost if you close or reload the page, so download your CV before you leave.</p>
   <noscript><p class="note">This page needs JavaScript. Please switch it on and reload.</p></noscript>
-  <p>Fields marked "required" must be filled in before you can download.</p>
+  <p>Fields marked "required" must be filled in before you can download or save.</p>
+  <div class="buttons" id="open-buttons">
+    <button type="button" id="blank">Start blank</button>
+    <button type="button" id="example" class="needs-python" disabled>Try an example</button>
+    <button type="button" id="open" class="needs-python" disabled>Open a saved file</button>
+    <input type="file" id="file" accept=".yaml,.yml" hidden>
+  </div>
+  <p id="open-message" role="status"></p>
   <form id="cv-form" autocomplete="off" novalidate></form>
+ </div>
+
+  <section id="preview">
+    <div class="pane" tabindex="0" role="region" aria-labelledby="preview-heading">
+      <h2 id="preview-heading">Preview</h2>
+      <p id="long-warning" class="note" role="status" hidden></p>
+      <div id="sheet"><iframe id="preview-frame" title="Preview of your CV" sandbox="allow-same-origin" tabindex="-1"></iframe></div>
+    </div>
+  </section>
 
   <section class="actions" aria-labelledby="download-heading">
     <h2 id="download-heading">Download your CV</h2>
     <div id="errors" role="alert" tabindex="-1" hidden></div>
     <p id="status" role="status">Getting ready. This can take a little while the first time.</p>
+    <p id="notes" class="note" role="status" hidden></p>
     <div class="buttons">
-      <button type="button" id="dl-pdf" class="primary" aria-describedby="pdf-hint" disabled>Download PDF</button>
-      <button type="button" id="dl-docx" disabled>Word</button>
-      <button type="button" id="dl-txt" disabled>Text</button>
-      <button type="button" id="dl-md" disabled>Markdown</button>
+      <button type="button" id="dl-pdf" class="needs-python primary" aria-describedby="pdf-hint" disabled>Download PDF</button>
+      <button type="button" id="dl-docx" class="needs-python" disabled>Word</button>
+      <button type="button" id="dl-txt" class="needs-python" disabled>Text</button>
+      <button type="button" id="dl-md" class="needs-python" disabled>Markdown</button>
+      <button type="button" id="save" class="needs-python" disabled>Save my details</button>
     </div>
     <p class="hint" id="pdf-hint">For a PDF: in the window that opens, choose "Save as PDF" and turn off "Headers and footers".</p>
     <div class="buttons">

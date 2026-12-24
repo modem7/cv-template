@@ -22,9 +22,14 @@ Every name, employer and number in this repository is fictional.
 | Feature | Detail |
 | --- | --- |
 | Downloads | PDF, Word, plain text and Markdown, built by the same `build.py` as this repository |
+| Preview | Shows your CV as you type, and warns when it looks longer than two pages |
+| Example | "Try an example" fills the form with a made-up CV |
+| Saved files | "Save my details" gives you a file such as `Jane_Doe_CV.yaml`. Open it later to carry on, or rename it to `cv.yaml` for the template below |
 | Private | Your details stay in your browser and are not uploaded. The page saves a draft on your computer, and "Clear everything" removes it |
 | PDF | Choose "Save as PDF" in the print window and turn off "Headers and footers" |
 | Best on | A desktop or laptop. Phones are not fully supported |
+
+![The form with the example filled in, and the preview beside it](docs/images/web-form.png)
 
 The form covers a single CV. For tailored variants, cover letters and application tracking, use the template below.
 
