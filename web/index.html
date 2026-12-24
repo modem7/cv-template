@@ -24,9 +24,10 @@
   <div class="buttons" id="open-buttons">
     <button type="button" id="blank">Start blank</button>
     <button type="button" id="example" class="needs-python" disabled>Try an example</button>
-    <button type="button" id="open" class="needs-python" disabled>Open a saved file</button>
+    <button type="button" id="open" class="needs-python" aria-describedby="open-hint" disabled>Open a saved file</button>
     <input type="file" id="file" accept=".yaml,.yml" hidden>
   </div>
+  <p class="hint" id="open-hint">"Open a saved file" takes the <code>.yaml</code> file that "Save my details" gave you, or a <code>cv.yaml</code> from the CV template. It cannot read a PDF, Word or Markdown file, or a LinkedIn export.</p>
   <p id="open-message" role="status"></p>
   <form id="cv-form" autocomplete="off" novalidate></form>
  </div>

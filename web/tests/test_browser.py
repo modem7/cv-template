@@ -699,6 +699,14 @@ class Page(unittest.TestCase):
         expect(self.page.locator("#example")).to_be_disabled()
         self.problems.clear()  # the browser reports the failed request itself
 
+    def test_the_open_button_says_which_file_it_takes(self):
+        self.open()
+        hint = self.page.locator("#open-hint")
+        expect(hint).to_be_visible()
+        for words in (".yaml", "Save my details", "PDF", "LinkedIn"):
+            expect(hint).to_contain_text(words)
+        expect(self.page.locator("#open")).to_have_attribute("aria-describedby", "open-hint")
+
     def test_an_example_that_cannot_be_fetched_is_not_called_damaged(self):
         self.open()
         self.fill("name", "Typed Name")
