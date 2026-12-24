@@ -141,8 +141,8 @@ def build_docx(cv, path):
     doc = Document()
     sec = doc.sections[0]
     sec.page_width, sec.page_height = Mm(210), Mm(297)
-    for side in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
-        setattr(sec, side, Inches(0.7))
+    sec.left_margin = sec.right_margin = Inches(0.6)
+    sec.top_margin = sec.bottom_margin = Inches(0.5)
     text_width = sec.page_width - sec.left_margin - sec.right_margin
 
     def set_font(style, size, bold=None, color=None, italic=None):
@@ -190,12 +190,12 @@ def build_docx(cv, path):
     sub.font.all_caps = False
     h1 = st["Heading 1"]
     set_font(h1, 11.5, bold=True, color=ACCENT)
-    spacing(h1, 8, 3)
+    spacing(h1, 6, 2)
     h1.font.all_caps = True
     bottom_border(h1)
     h2 = st["Heading 2"]
     set_font(h2, 10.5, bold=True, color="000000")
-    spacing(h2, 5, 1)
+    spacing(h2, 4, 1)
     h2.paragraph_format.tab_stops.add_tab_stop(text_width, WD_TAB_ALIGNMENT.RIGHT)
     lb = st["List Bullet"]
     set_font(lb, 10.5)
