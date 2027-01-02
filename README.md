@@ -175,7 +175,7 @@ When you are happy, render the signed letter, archive the CV you sent as `CV.md`
 
 ```bash
 ./letter.sh list    # one line per application
-./letter.sh stats   # status counts, reply rate per CV variant, silent and due rows
+./letter.sh stats   # status counts, reply rate per CV variant and source, silent and due rows
 ```
 
 There is a worked example in [`applications/`](applications/). Before sending anything signed, replace the sample [`cover-letter/signature.png`](cover-letter/signature.png) with your own: a dark signature on white, cropped fairly tight.

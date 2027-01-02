@@ -34,6 +34,7 @@ FIT_MIN_TERMS = 3      # fewer technical terms than this in the ad: no score
 FIT_APPLY = 4.0
 FIT_CONSIDER = 3.0
 GHOST_DAYS = 21
+DUPE_DAYS = 60
 TERMINAL = {"accepted", "rejected", "withdrawn", "ghosted"}
 RESPONDED = ("acknowledged", "screening", "interview", "technical", "offer", "accepted", "rejected")
 FAR_ALONG = ("interview", "technical", "offer", "accepted")
@@ -166,10 +167,15 @@ def build_cmd(variant):
     return ["./build.sh"] + ([] if variant == "default" else ["--variant", variant])
 
 
+def run_build(args):
+    """Run build.py as build.sh does; Windows cannot start the .sh file itself."""
+    return subprocess.run(["uv", "run", "--script", "build.py", *args], cwd=HERE, capture_output=True, text=True)
+
+
 def snapshot_cv(cv, variant, folder):
     """Build the variant's Markdown without a PDF and copy it to folder/CV.md. Returns an error or None."""
     started = time.time() - 1
-    r = subprocess.run(build_cmd(variant) + ["--no-pdf"], cwd=HERE, capture_output=True, text=True)
+    r = run_build(build_cmd(variant)[1:] + ["--no-pdf"])
     src = OUT / f"{cv_stem(cv, variant)}.md"
     if r.returncode:
         last = ((r.stderr or r.stdout).strip().splitlines() or [""])[-1]
@@ -496,6 +502,14 @@ def cmd_new(args):
         if dupes and not args.force:
             die(f"tracker already has {args.company} / {args.role}"
                 f"{' / ' + args.url if args.url else ''} ({dupes[0]['folder'] or 'no folder'}). Use --force to add it anyway.")
+        for r in trows:
+            if r in dupes or r["folder"] == frel or (r["company"].casefold(), r["role"].casefold()) != key[:2]:
+                continue
+            d = parse_day(r["date_applied"], f"{r['company']} date_applied")
+            if d and (today - d).days <= DUPE_DAYS:
+                verb = "drafted" if r["status"] == "draft" else "applied to"
+                warn(f"you already {verb} {r['company']} / {r['role']} on {r['date_applied']} "
+                     f"({r['folder'] or 'no folder'}). Check it is not the same job.")
 
     letter = render(cv, args, [r["line"] for r in kept], today)
     left = placeholders(letter)
@@ -665,7 +679,7 @@ def cmd_send(args):
         die(f"{LETTER_PDF} render failed. Nothing was sent or recorded.", 1)
     print(f"Building:     {' '.join(cmd)}", flush=True)
     started = time.time() - 1
-    r = subprocess.run(cmd, cwd=HERE, capture_output=True, text=True)
+    r = run_build(cmd[1:])
     if r.returncode:
         sys.stderr.write(r.stdout + r.stderr)
         why = "the CV is over two pages" if "page limit" in r.stderr else f"exit {r.returncode}"
@@ -754,6 +768,26 @@ def parse_day(value, what):
         return None
 
 
+def reached(row):
+    """Statuses this application has been at: the current one, and `furthest` if filled in."""
+    far = (row.get("furthest") or "").strip().lower()
+    if far and far not in STATUS_ORDER:
+        warn(f"{row['company']} furthest: '{far}' is not a status, ignored")
+    return {row["status"], far}
+
+
+def reply_table(label, groups):
+    table = [[label, "sent", "replied", "interview+", "reply rate"]]
+    for name, stages in sorted(groups.values(), key=lambda g: g[0].casefold()):
+        n = len(stages)
+        replied = sum(not s.isdisjoint(RESPONDED) for s in stages)
+        far = sum(not s.isdisjoint(FAR_ALONG) for s in stages)
+        table.append([name, str(n), str(replied), str(far), f"{round(100 * replied / n)}%"])
+    widths = [max(len(t[i]) for t in table) for i in range(5)]
+    for t in table:
+        print("  " + "  ".join(v.ljust(w) for v, w in zip(t, widths)).rstrip())
+
+
 def cmd_stats(args):
     _, rows, _ = read_tracker()
     if not rows:
@@ -767,20 +801,18 @@ def cmd_stats(args):
     print("Status:       " + ", ".join(f"{s} {by_status[s]}" for s in order))
 
     sent = [r for r in rows if r["status"] != "draft"]
-    variants = {}
+    variants, sources = {}, {}
     for r in sent:
-        v = variants.setdefault(r["variant"] or "default", [0, 0, 0])
-        v[0] += 1
-        v[1] += r["status"] in RESPONDED
-        v[2] += r["status"] in FAR_ALONG
-    if variants:
-        table = [["variant", "sent", "replied", "interview+", "reply rate"]]
-        for name, (n, replied, far) in sorted(variants.items()):
-            table.append([name, str(n), str(replied), str(far), f"{round(100 * replied / n)}%"])
-        widths = [max(len(t[i]) for t in table) for i in range(5)]
-        print("By CV variant (current status only: a later rejection hides an earlier interview):")
-        for t in table:
-            print("  " + "  ".join(v.ljust(w) for v, w in zip(t, widths)).rstrip())
+        stages = reached(r)
+        variant = r["variant"] or "default"
+        source = r["source"].strip() or "(none)"
+        variants.setdefault(variant, (variant, []))[1].append(stages)
+        sources.setdefault(source.casefold(), (source, []))[1].append(stages)
+    if sent:
+        print("By CV variant:")
+        reply_table("variant", variants)
+        print("By source:")
+        reply_table("source", sources)
     else:
         print("Nothing sent yet, so no reply rates.")
 

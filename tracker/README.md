@@ -18,6 +18,7 @@ text, so agents can read and update it too.
 | `next_action`, `next_date` | The single next step and its date |
 | `salary` | Advertised range or the figure discussed |
 | `notes` | Gaps against the ad, interview questions asked, lessons |
+| `furthest` | Optional. The furthest status reached, filled in when a row moves to `rejected`, `withdrawn` or `ghosted` |
 
 ## Status values
 
@@ -32,7 +33,9 @@ which version of the CV is working.
 ## Habits that make it useful
 
 - `./letter.sh new` adds the row as `draft`, and `./letter.sh send` marks it `applied`. Edit the other columns by hand as things progress.
-- `./letter.sh stats` shows reply rate per CV variant, rows silent for 21 days (mark them `ghosted`) and next actions that are due.
+- When a row moves to `rejected`, `withdrawn` or `ghosted`, put how far it got in `furthest` (for example `interview`), so `stats` still counts it.
+- `./letter.sh new` warns if you have a row for the same company and role from the last 60 days.
+- `./letter.sh stats` shows reply rate per CV variant and per source, rows silent for 21 days (mark them `ghosted`) and next actions that are due.
 - Fill `next_date` every time, and check the file once a week for rows that are due.
 - Quote any field that contains a comma.
 - Keep your copy private, because the file holds contacts and salary figures.
